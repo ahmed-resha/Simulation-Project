@@ -97,16 +97,10 @@ with tab1:
     demand_fig.update_layout(title=f"Daily demand — {demand_dist}", xaxis_title="Demand (units)", yaxis_title="Probability", bargap=0.15)
     st.plotly_chart(demand_fig, use_container_width=True)
 
-    lead_samples = df["Sampled lead time (days)"].dropna().astype(int)
     lead_profile = distribution_profile(lead_dist, cfg.lead_time_mean, cfg.lead_time_std, cfg.lead_time_min, cfg.lead_time_max)
-    lead_observed = lead_samples.value_counts(normalize=True).rename("Observed frequency")
-    lead_plot = lead_profile.merge(lead_observed, left_on="Value", right_index=True, how="left").fillna({"Observed frequency": 0})
     lead_fig = go.Figure()
-    lead_fig.add_bar(x=lead_plot["Value"], y=lead_plot["Observed frequency"], name="Observed frequency", opacity=0.65)
-    lead_fig.add_scatter(x=lead_plot["Value"], y=lead_plot["Theoretical probability"], name="Theoretical probability", mode="lines+markers")
+    lead_fig.add_bar(x=lead_profile["Value"], y=lead_profile["Theoretical probability"], name="Theoretical probability")
     lead_fig.update_layout(title=f"Supplier lead time — {lead_dist}", xaxis_title="Lead time (days)", yaxis_title="Probability", bargap=0.15)
-    if lead_samples.empty:
-        st.info("No orders were placed, so there are no observed lead-time samples. The theoretical distribution is still shown.")
     st.plotly_chart(lead_fig, use_container_width=True)
 
     left, right = st.columns(2)
