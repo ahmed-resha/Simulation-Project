@@ -12,7 +12,7 @@ streamlit run app.py
 - Interactive stochastic inventory simulation.
 - Normal or Uniform probability distributions for daily customer demand.
 - Normal or Uniform probability distributions for supplier lead time.
-- Histograms of generated demand and lead-time samples.
+- Distribution plots comparing observed simulation frequencies with theoretical probability masses.
 - Periodic-review order-up-to policy with target level M and review interval N.
 - Repeated policy comparison subject to a service-level target.
 - FIFO inventory aging and optional expiry.
@@ -54,3 +54,8 @@ Only Normal and Uniform distributions are available for both random inputs.
 
 ## Dependencies
 See `requirements.txt` for Streamlit, NumPy, pandas, and Plotly.
+
+
+## Distribution plots
+
+Plots use integer-valued probability masses rather than automatic continuous histogram bins. The theoretical probabilities match the simulator's transformation: Normal draws are rounded to integers and clipped at zero; Uniform draws are discrete integers with inclusive endpoints. Observed frequencies come from the current simulation run and may differ from theoretical probabilities, especially for short runs.

@@ -3,7 +3,7 @@ import pandas as pd
 import plotly.express as px
 import plotly.graph_objects as go
 
-from simulation import Config, simulate, compare_policies
+from simulation import Config, simulate, compare_policies, distribution_profile
 
 st.set_page_config(page_title="SmartStock | Inventory Simulator", page_icon="📦", layout="wide")
 st.title("📦 SmartStock")
@@ -88,18 +88,29 @@ with tab1:
     inv_fig.update_layout(title="Inventory level over time", xaxis_title="Day", yaxis_title="Units", hovermode="x unified")
     st.plotly_chart(inv_fig, use_container_width=True)
 
-    left, right = st.columns(2)
-    with left:
-        demand_fig = px.histogram(df, x="Demand", nbins=25, title=f"Simulated daily demand — {demand_dist} distribution")
-        st.plotly_chart(demand_fig, use_container_width=True)
-    with right:
-        lead_samples = df["Sampled lead time (days)"].dropna()
-        if not lead_samples.empty:
-            lead_fig = px.histogram(lead_samples, x="Sampled lead time (days)", nbins=15,
-                                    title=f"Sampled supplier lead times — {lead_dist} distribution")
-            st.plotly_chart(lead_fig, use_container_width=True)
-        else:
-            st.info("No replenishment orders were placed, so no lead-time samples were generated.")
+    st.subheader("Input distribution validation")
+    st.caption("Bars show observed frequencies from this run; the line shows the theoretical probability mass after the simulator's integer rounding and zero-clipping rules. Short runs naturally show sampling variation.")
+
+    demand_profile = distribution_profile(demand_dist, cfg.demand_mean, cfg.demand_std, cfg.demand_min, cfg.demand_max)
+    demand_observed = df["Demand"].value_counts(normalize=True).rename("Observed frequency")
+    demand_plot = demand_profile.merge(demand_observed, left_on="Value", right_index=True, how="left").fillna({"Observed frequency": 0})
+    demand_fig = go.Figure()
+    demand_fig.add_bar(x=demand_plot["Value"], y=demand_plot["Observed frequency"], name="Observed frequency", opacity=0.65)
+    demand_fig.add_scatter(x=demand_plot["Value"], y=demand_plot["Theoretical probability"], name="Theoretical probability", mode="lines+markers")
+    demand_fig.update_layout(title=f"Daily demand — {demand_dist}", xaxis_title="Demand (units)", yaxis_title="Probability", bargap=0.15)
+    st.plotly_chart(demand_fig, use_container_width=True)
+
+    lead_samples = df["Sampled lead time (days)"].dropna().astype(int)
+    lead_profile = distribution_profile(lead_dist, cfg.lead_time_mean, cfg.lead_time_std, cfg.lead_time_min, cfg.lead_time_max)
+    lead_observed = lead_samples.value_counts(normalize=True).rename("Observed frequency")
+    lead_plot = lead_profile.merge(lead_observed, left_on="Value", right_index=True, how="left").fillna({"Observed frequency": 0})
+    lead_fig = go.Figure()
+    lead_fig.add_bar(x=lead_plot["Value"], y=lead_plot["Observed frequency"], name="Observed frequency", opacity=0.65)
+    lead_fig.add_scatter(x=lead_plot["Value"], y=lead_plot["Theoretical probability"], name="Theoretical probability", mode="lines+markers")
+    lead_fig.update_layout(title=f"Supplier lead time — {lead_dist}", xaxis_title="Lead time (days)", yaxis_title="Probability", bargap=0.15)
+    if lead_samples.empty:
+        st.info("No orders were placed, so there are no observed lead-time samples. The theoretical distribution is still shown.")
+    st.plotly_chart(lead_fig, use_container_width=True)
 
     left, right = st.columns(2)
     with left:

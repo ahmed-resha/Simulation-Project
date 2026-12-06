@@ -1,4 +1,5 @@
 from dataclasses import dataclass
+from statistics import NormalDist
 from typing import Dict, List, Tuple
 import numpy as np
 import pandas as pd
@@ -51,6 +52,33 @@ def sample_lead_time(rng: np.random.Generator, cfg: Config) -> int:
     return _sample_integer(rng, cfg.lead_time_distribution, cfg.lead_time_mean,
         cfg.lead_time_std, cfg.lead_time_min, cfg.lead_time_max, "Lead-time")
 
+
+
+def distribution_profile(distribution: str, mean: float, std: float,
+                         minimum: int, maximum: int) -> pd.DataFrame:
+    """Exact PMF after applying the simulator's integer sampling rules."""
+    dist = distribution.lower()
+    if dist == "uniform":
+        low, high = max(0, int(minimum)), max(0, int(maximum))
+        high = max(low, high)
+        values = np.arange(low, high + 1, dtype=int)
+        probabilities = np.full(len(values), 1.0 / len(values))
+    elif dist == "normal":
+        if std <= 0:
+            values = np.array([max(0, int(round(mean)))], dtype=int)
+            probabilities = np.array([1.0])
+        else:
+            normal = NormalDist(mu=float(mean), sigma=float(std))
+            upper = max(0, int(np.ceil(mean + 6 * std)))
+            values = np.arange(0, upper + 1, dtype=int)
+            probabilities = np.zeros(len(values), dtype=float)
+            probabilities[0] = normal.cdf(0.5)
+            for k in values[1:]:
+                probabilities[k] = normal.cdf(k + 0.5) - normal.cdf(k - 0.5)
+            probabilities /= probabilities.sum()
+    else:
+        raise ValueError("Distribution must be Normal or Uniform.")
+    return pd.DataFrame({"Value": values, "Theoretical probability": probabilities})
 
 def simulate(config: Config) -> Tuple[pd.DataFrame, Dict]:
     rng = np.random.default_rng(config.seed)
