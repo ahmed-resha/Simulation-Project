@@ -5,71 +5,75 @@ A Python/Streamlit course project for simulating a stochastic warehouse inventor
 ## Run locally
 
 1. Install Python 3.10 or newer.
-2. Open a terminal in this folder.
-3. Create a virtual environment (only once):
-
-```bash
-python -m venv venv
-```
-
-4. Activate the virtual environment:
-
-- Windows:
-```bash
-venv\Scripts\activate
-```
-
-- Linux/Mac:
-```bash
-source venv/bin/activate
-```
-
-5. Install packages:
+2. Create and activate a virtual environment (optional but recommended).
+3. Install dependencies:
 
 ```bash
 pip install -r requirements.txt
 ```
 
-6. Start the app:
+4. Start the app:
 
 ```bash
 streamlit run app.py
 ```
 
-## Files
-- `app.py` — Streamlit user interface, charts, controls, and policy comparison.
-- `simulation.py` — simulation engine and repeated policy experiments.
-- `requirements.txt` — Python dependencies.
+## Features
 
-## Model summary
-- Dynamic, stochastic, daily inventory simulation.
-- Poisson customer demand.
+- Interactive stochastic inventory simulation.
+- Configurable probability distributions for daily customer demand.
+- Configurable probability distributions for supplier lead time.
+- Inventory and demand visualizations, including histograms of generated random inputs.
+- Periodic-review order-up-to policy with target level M and review interval N.
+- Repeated policy comparison and lowest-cost policy selection subject to a service-level target.
+- FIFO inventory aging and optional expiry.
+- Ordering, delivery, holding, shortage, and expiry costs.
+- CSV export of daily results and policy-comparison results.
+
+## Random input distributions
+
+### Daily demand
+
+| Distribution | Parameters | Sampling behavior |
+|---|---|---|
+| Poisson | Mean/rate λ | Nonnegative integer demand |
+| Normal | Mean μ, standard deviation σ | Rounded to an integer and clipped at zero |
+| Uniform | Minimum, maximum | Discrete uniform integer demand, inclusive |
+| Triangular | Minimum, mode, maximum | Triangular sample rounded to an integer and clipped at zero |
+| Exponential | Mean/scale | Sample rounded to an integer and clipped at zero |
+
+### Supplier lead time
+
+| Distribution | Parameters | Sampling behavior |
+|---|---|---|
+| Constant | Mean days | Same lead time for every order |
+| Uniform | Minimum, maximum | Discrete uniform integer days, inclusive |
+| Normal | Mean, standard deviation | Rounded to integer days and clipped at zero |
+| Triangular | Minimum, mode, maximum | Sample rounded to integer days and clipped at zero |
+
+All lead times are nonnegative. Demand is nonnegative. For Normal and Triangular distributions, values are rounded to whole units/days as appropriate.
+
+## Inventory model
+
+- Single-product warehouse and daily time steps.
+- Daily demand is generated from the selected demand distribution.
+- Supplier lead time is sampled independently for each replenishment order.
 - Periodic review every N days.
 - Order-up-to target M.
-- Random supplier lead time.
+- Inventory position includes on-hand stock and outstanding orders to avoid duplicate ordering.
+- Lost-sales model: unmet demand is not backordered.
 - FIFO stock aging and optional expiry.
-- Lost-sales shortage model.
-- Total cost includes ordering, delivery, holding, shortage, and expiry.
+- Total cost = ordering + delivery + holding + shortage + expiry costs.
 
-## Assumptions and limitations
-- Single-product warehouse.
-- Daily time step.
-- Lost sales rather than backorders.
-- Demand follows a Poisson distribution.
-- Lead time is uniformly distributed over the configured range.
-- No supplier capacity limit or quantity discount.
-- Outstanding orders are included in inventory position to avoid duplicate orders.
+## Suggested validation experiments
 
-## Suggested team work split
-1. Simulation logic and random input generation.
-2. Cost model and performance measures.
-3. Streamlit dashboard and visualization.
-4. Experiment design, validation, and report.
-5. Integration, testing, and presentation.
+1. Compare demand distributions with the same approximate mean.
+2. Compare lead-time distributions with the same range or mean.
+3. Increase demand standard deviation while keeping mean fixed.
+4. Increase lead-time variability and measure service-level changes.
+5. Disable expiry, then enable a short shelf life.
+6. Increase M or reduce N and observe the trade-off between service level and cost.
 
-## Suggested validation checks
-- With zero demand, stock should not decrease except through expiry.
-- With zero lead time, an order should be received on the next simulation-day processing cycle after the review.
-- With a very high target M, shortages should generally decrease while holding cost may increase.
-- Increasing review interval N should reduce review opportunities and may increase stockout risk.
-- With shelf life set to zero, expired units and expiry cost should remain zero.
+## Dependencies
+
+See `requirements.txt` for Streamlit, NumPy, pandas, and Plotly.
