@@ -1,6 +1,5 @@
 from dataclasses import dataclass
 from typing import Dict, List, Tuple
-
 import numpy as np
 import pandas as pd
 
@@ -11,24 +10,16 @@ class Config:
     initial_stock: int = 100
     target_level: int = 120
     review_interval: int = 7
-
-    # Customer-demand distribution
-    demand_distribution: str = "Poisson"
+    demand_distribution: str = "Normal"
     demand_mean: float = 10.0
     demand_std: float = 3.0
-    demand_min: int = 0
-    demand_max: int = 20
-    demand_mode: int = 10
-
-    # Supplier lead-time distribution (days)
+    demand_min: int = 2
+    demand_max: int = 18
     lead_time_distribution: str = "Uniform"
     lead_time_mean: float = 3.0
     lead_time_std: float = 1.0
-    lead_time_min: int = 2
-    lead_time_max: int = 4
-    lead_time_mode: int = 3
-
-    buffer_stock: int = 20
+    lead_time_min: int = 1
+    lead_time_max: int = 5
     ordering_cost: float = 40.0
     delivery_cost: float = 15.0
     holding_cost_per_unit_day: float = 0.15
@@ -38,57 +29,34 @@ class Config:
     seed: int = 42
 
 
-def sample_demand(rng: np.random.Generator, cfg: Config) -> int:
-    """Sample one nonnegative integer demand value from the selected distribution."""
-    dist = cfg.demand_distribution.lower()
-    if dist == "poisson":
-        value = rng.poisson(max(0.0, cfg.demand_mean))
-    elif dist == "normal":
-        value = round(rng.normal(cfg.demand_mean, max(0.0, cfg.demand_std)))
+def _sample_integer(rng, distribution, mean, std, minimum, maximum, label):
+    dist = distribution.lower()
+    if dist == "normal":
+        value = round(rng.normal(mean, max(0.0, std)))
     elif dist == "uniform":
-        low = max(0, int(cfg.demand_min))
-        high = max(low, int(cfg.demand_max))
+        low = max(0, int(minimum))
+        high = max(low, int(maximum))
         value = rng.integers(low, high + 1)
-    elif dist == "triangular":
-        low = max(0.0, float(cfg.demand_min))
-        high = max(low, float(cfg.demand_max))
-        mode = float(np.clip(cfg.demand_mode, low, high))
-        value = round(rng.triangular(low, mode, high)) if high > low else int(low)
-    elif dist == "exponential":
-        value = round(rng.exponential(max(0.0, cfg.demand_mean)))
     else:
-        raise ValueError(f"Unsupported demand distribution: {cfg.demand_distribution}")
+        raise ValueError(f"{label} distribution must be Normal or Uniform.")
     return max(0, int(value))
+
+
+def sample_demand(rng: np.random.Generator, cfg: Config) -> int:
+    return _sample_integer(rng, cfg.demand_distribution, cfg.demand_mean,
+        cfg.demand_std, cfg.demand_min, cfg.demand_max, "Demand")
 
 
 def sample_lead_time(rng: np.random.Generator, cfg: Config) -> int:
-    """Sample a nonnegative integer supplier lead time in days."""
-    dist = cfg.lead_time_distribution.lower()
-    if dist == "constant":
-        value = round(cfg.lead_time_mean)
-    elif dist == "uniform":
-        low = max(0, int(cfg.lead_time_min))
-        high = max(low, int(cfg.lead_time_max))
-        value = rng.integers(low, high + 1)
-    elif dist == "normal":
-        value = round(rng.normal(cfg.lead_time_mean, max(0.0, cfg.lead_time_std)))
-    elif dist == "triangular":
-        low = max(0.0, float(cfg.lead_time_min))
-        high = max(low, float(cfg.lead_time_max))
-        mode = float(np.clip(cfg.lead_time_mode, low, high))
-        value = round(rng.triangular(low, mode, high)) if high > low else int(low)
-    else:
-        raise ValueError(f"Unsupported lead-time distribution: {cfg.lead_time_distribution}")
-    return max(0, int(value))
+    return _sample_integer(rng, cfg.lead_time_distribution, cfg.lead_time_mean,
+        cfg.lead_time_std, cfg.lead_time_min, cfg.lead_time_max, "Lead-time")
 
 
 def simulate(config: Config) -> Tuple[pd.DataFrame, Dict]:
-    """Daily stochastic periodic-review inventory simulation."""
     rng = np.random.default_rng(config.seed)
     batches: List[List[int]] = []
     if config.initial_stock > 0:
         batches.append([int(config.initial_stock), 0])
-
     pipeline: Dict[int, int] = {}
     rows = []
     total_demand = total_fulfilled = total_shortage = 0
@@ -104,11 +72,10 @@ def simulate(config: Config) -> Tuple[pd.DataFrame, Dict]:
         received = pipeline.pop(day, 0)
         if received:
             batches.append([received, 0])
-
         demand = sample_demand(rng, config)
         fulfilled = min(on_hand(), demand)
         remaining = fulfilled
-        for batch in batches:  # FIFO issue
+        for batch in batches:
             take = min(batch[0], remaining)
             batch[0] -= take
             remaining -= take
@@ -197,10 +164,8 @@ def compare_policies(base: Config, target_levels: List[int], review_intervals: L
         for n in review_intervals:
             totals, service_levels, orders = [], [], []
             for rep in range(replications):
-                cfg = Config(**{
-                    **base.__dict__, "target_level": int(m),
-                    "review_interval": int(n), "seed": base.seed + rep,
-                })
+                cfg = Config(**{**base.__dict__, "target_level": int(m),
+                    "review_interval": int(n), "seed": base.seed + rep})
                 _, summary = simulate(cfg)
                 totals.append(summary["Total cost"])
                 service_levels.append(summary["Service level (%)"])

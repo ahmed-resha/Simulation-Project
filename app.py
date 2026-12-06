@@ -18,37 +18,30 @@ with st.sidebar:
     review = st.slider("Review interval N (days)", 1, 30, 7)
 
     st.header("Customer demand distribution")
-    demand_dist = st.selectbox("Demand distribution", ["Poisson", "Normal", "Uniform", "Triangular", "Exponential"])
-    demand_mean = 10.0
-    demand_std = 3.0
-    demand_min, demand_max, demand_mode = 0, 20, 10
-    if demand_dist in ["Poisson", "Exponential"]:
-        demand_mean = st.number_input("Demand mean / rate (units per day)", 0.0, 1000.0, 10.0, 0.5)
-    elif demand_dist == "Normal":
-        demand_mean = st.number_input("Demand mean (units per day)", 0.0, 1000.0, 10.0, 0.5)
+    demand_dist = st.selectbox("Demand distribution", ["Normal", "Uniform"])
+    if demand_dist == "Normal":
+        demand_mean = st.number_input("Demand mean (units/day)", 0.0, 1000.0, 10.0, 0.5)
         demand_std = st.number_input("Demand standard deviation", 0.0, 500.0, 3.0, 0.5)
-        st.caption("Normal samples are rounded to whole units and clipped at zero.")
+        demand_min, demand_max = 2, 18
+        st.caption("Normal samples are rounded to whole units and negative values are clipped to zero.")
     else:
-        demand_min = st.number_input("Minimum daily demand", 0, 10000, 2)
-        demand_max = st.number_input("Maximum daily demand", int(demand_min), 10000, max(20, int(demand_min)))
-        if demand_dist == "Triangular":
-            demand_mode = st.number_input("Most likely daily demand (mode)", int(demand_min), int(demand_max), min(10, int(demand_max)))
+        demand_min = st.number_input("Minimum daily demand (units)", 0, 10000, 2)
+        demand_max = st.number_input("Maximum daily demand (units)", int(demand_min), 10000, 18)
+        demand_mean, demand_std = 10.0, 3.0
+        st.caption("Uniform demand is a discrete integer sample, inclusive of both limits.")
 
     st.header("Supplier lead-time distribution")
-    lead_dist = st.selectbox("Lead-time distribution", ["Constant", "Uniform", "Normal", "Triangular"])
-    lead_mean = 3.0
-    lead_std = 1.0
-    lead_min, lead_max, lead_mode = 2, 4, 3
-    if lead_dist in ["Constant", "Normal"]:
+    lead_dist = st.selectbox("Lead-time distribution", ["Normal", "Uniform"])
+    if lead_dist == "Normal":
         lead_mean = st.number_input("Lead-time mean (days)", 0.0, 365.0, 3.0, 0.5)
-        if lead_dist == "Normal":
-            lead_std = st.number_input("Lead-time standard deviation (days)", 0.0, 100.0, 1.0, 0.5)
-            st.caption("Normal samples are rounded to whole days and clipped at zero.")
+        lead_std = st.number_input("Lead-time standard deviation (days)", 0.0, 100.0, 1.0, 0.5)
+        lead_min, lead_max = 1, 5
+        st.caption("Normal lead times are rounded to whole days and negative values are clipped to zero.")
     else:
-        lead_min = st.number_input("Minimum lead time (days)", 0, 365, 2)
-        lead_max = st.number_input("Maximum lead time (days)", int(lead_min), 365, max(4, int(lead_min)))
-        if lead_dist == "Triangular":
-            lead_mode = st.number_input("Most likely lead time (days)", int(lead_min), int(lead_max), min(3, int(lead_max)))
+        lead_min = st.number_input("Minimum lead time (days)", 0, 365, 1)
+        lead_max = st.number_input("Maximum lead time (days)", int(lead_min), 365, 5)
+        lead_mean, lead_std = 3.0, 1.0
+        st.caption("Uniform lead time is a discrete integer sample, inclusive of both limits.")
 
     st.header("Cost and shelf-life parameters")
     c_order = st.number_input("Ordering cost per order", 0.0, 100000.0, 40.0, 5.0)
@@ -63,13 +56,13 @@ cfg = Config(
     days=int(days), initial_stock=int(initial_stock), target_level=int(target),
     review_interval=int(review), demand_distribution=demand_dist,
     demand_mean=float(demand_mean), demand_std=float(demand_std),
-    demand_min=int(demand_min), demand_max=int(demand_max), demand_mode=int(demand_mode),
+    demand_min=int(demand_min), demand_max=int(demand_max),
     lead_time_distribution=lead_dist, lead_time_mean=float(lead_mean),
     lead_time_std=float(lead_std), lead_time_min=int(lead_min),
-    lead_time_max=int(lead_max), lead_time_mode=int(lead_mode),
-    ordering_cost=float(c_order), delivery_cost=float(c_delivery),
-    holding_cost_per_unit_day=float(c_hold), shortage_cost_per_unit=float(c_short),
-    expiry_cost_per_unit=float(c_expiry), shelf_life_days=int(shelf), seed=int(seed),
+    lead_time_max=int(lead_max), ordering_cost=float(c_order),
+    delivery_cost=float(c_delivery), holding_cost_per_unit_day=float(c_hold),
+    shortage_cost_per_unit=float(c_short), expiry_cost_per_unit=float(c_expiry),
+    shelf_life_days=int(shelf), seed=int(seed),
 )
 
 tab1, tab2, tab3 = st.tabs(["📊 Simulation", "🔍 Policy optimization", "📘 Model explanation"])
@@ -175,8 +168,8 @@ with tab3:
 **System:** A warehouse sells one product over a finite planning horizon.
 
 **Random input distributions**
-- **Daily demand:** select Poisson (rate λ), Normal (mean μ and standard deviation σ), discrete Uniform (minimum and maximum), Triangular (minimum, mode, maximum), or Exponential (mean/scale).
-- **Supplier lead time:** select Constant, discrete Uniform, Normal, or Triangular. Lead times are rounded to whole days and clipped at zero.
+- **Daily demand:** Normal (mean μ, standard deviation σ) or discrete Uniform (minimum and maximum).
+- **Supplier lead time:** Normal (mean μ, standard deviation σ) or discrete Uniform (minimum and maximum days).
 - Normal demand and lead-time samples are rounded to integers; negative values are clipped to zero.
 
 **State variables**
