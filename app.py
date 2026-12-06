@@ -89,14 +89,11 @@ with tab1:
     st.plotly_chart(inv_fig, use_container_width=True)
 
     st.subheader("Input distribution validation")
-    st.caption("Bars show observed frequencies from this run; the line shows the theoretical probability mass after the simulator's integer rounding and zero-clipping rules. Short runs naturally show sampling variation.")
+    st.caption("These plots show theoretical probability mass only, calculated using the selected distribution and the simulator's integer rounding and zero-clipping rules.")
 
     demand_profile = distribution_profile(demand_dist, cfg.demand_mean, cfg.demand_std, cfg.demand_min, cfg.demand_max)
-    demand_observed = df["Demand"].value_counts(normalize=True).rename("Observed frequency")
-    demand_plot = demand_profile.merge(demand_observed, left_on="Value", right_index=True, how="left").fillna({"Observed frequency": 0})
     demand_fig = go.Figure()
-    demand_fig.add_bar(x=demand_plot["Value"], y=demand_plot["Observed frequency"], name="Observed frequency", opacity=0.65)
-    demand_fig.add_scatter(x=demand_plot["Value"], y=demand_plot["Theoretical probability"], name="Theoretical probability", mode="lines+markers")
+    demand_fig.add_bar(x=demand_profile["Value"], y=demand_profile["Theoretical probability"], name="Theoretical probability")
     demand_fig.update_layout(title=f"Daily demand — {demand_dist}", xaxis_title="Demand (units)", yaxis_title="Probability", bargap=0.15)
     st.plotly_chart(demand_fig, use_container_width=True)
 
