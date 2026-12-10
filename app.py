@@ -65,7 +65,7 @@ cfg = Config(
     shelf_life_days=int(shelf), seed=int(seed),
 )
 
-tab1, tab2, tab3 = st.tabs(["Simulation", "Optimal variables finder", "Model explanation"])
+tab1, tab2, tab3, tab4 = st.tabs(["Simulation", "Optimal variables finder", "Policy comparison", "Model explanation"])
 
 with tab1:
     df, summary = simulate(cfg)
@@ -127,35 +127,51 @@ with tab1:
 
 with tab2:
     st.subheader("Optimal variables finder")
-    st.write("Search for the target inventory level (M) and review interval (N) that minimize average total cost while meeting the required service level. Each candidate policy is tested over multiple independent simulation replications.")
+    st.write("The current settings in the sidebar are treated as fixed system inputs. The finder changes only M and N, then selects the lowest-cost combination that satisfies the service-level requirement.")
+    st.markdown("**Fixed inputs used in the search**")
+    fixed_inputs = {
+        "Initial inventory": cfg.initial_stock,
+        "Simulation horizon": cfg.days,
+        "Demand distribution": cfg.demand_distribution,
+        "Demand parameters": (f"mean={cfg.demand_mean}, std={cfg.demand_std}" if cfg.demand_distribution == "Normal" else f"min={cfg.demand_min}, max={cfg.demand_max}"),
+        "Lead-time distribution": cfg.lead_time_distribution,
+        "Lead-time parameters": (f"mean={cfg.lead_time_mean}, std={cfg.lead_time_std}" if cfg.lead_time_distribution == "Normal" else f"min={cfg.lead_time_min}, max={cfg.lead_time_max}"),
+        "Ordering / delivery cost": f"{cfg.ordering_cost:g} / {cfg.delivery_cost:g}",
+        "Holding / shortage / expiry cost": f"{cfg.holding_cost_per_unit_day:g} / {cfg.shortage_cost_per_unit:g} / {cfg.expiry_cost_per_unit:g}",
+        "Shelf life": cfg.shelf_life_days,
+    }
+    st.dataframe(pd.DataFrame({"Input": list(fixed_inputs.keys()), "Value": list(fixed_inputs.values())}), hide_index=True, use_container_width=True)
+
     col1, col2, col3 = st.columns(3)
     with col1:
-        m_min = st.number_input("Minimum M", 20, 5000, max(20, int(target * 0.6)), 10)
-        m_max = st.number_input("Maximum M", int(m_min), 10000, max(int(m_min) + 10, int(target * 1.6)), 10)
-        m_step = st.number_input("M step", 1, 1000, 20, 1)
+        m_min = st.number_input("Minimum M", 0, 10000, max(0, int(target * 0.5)), 5, key="opt_m_min")
+        m_max = st.number_input("Maximum M", int(m_min), 20000, max(int(m_min) + 20, int(target * 2)), 5, key="opt_m_max")
+        m_step = st.number_input("M step", 1, 1000, 10, 1, key="opt_m_step")
     with col2:
-        n_min = st.number_input("Minimum N (days)", 1, 30, 1)
-        n_max = st.number_input("Maximum N (days)", int(n_min), 60, 14)
-        n_step = st.number_input("N step", 1, 30, 1)
+        n_min = st.number_input("Minimum N (days)", 1, 60, 1, key="opt_n_min")
+        n_max = st.number_input("Maximum N (days)", int(n_min), 60, min(14, max(int(n_min), 14)), key="opt_n_max")
+        n_step = st.number_input("N step", 1, 30, 1, key="opt_n_step")
     with col3:
-        reps = st.slider("Replications per policy", 5, 100, 20, 5)
-        min_service = st.slider("Minimum acceptable service level (%)", 50, 100, 95, 1)
+        reps = st.slider("Replications per candidate", 5, 100, 20, 5, key="opt_reps")
+        min_service = st.slider("Minimum service level (%)", 50, 100, 95, 1, key="opt_service")
 
-    if st.button("Find optimal M and N", type="primary"):
+    if st.button("Find optimal M and N", type="primary", key="run_optimizer"):
         Ms = list(range(int(m_min), int(m_max) + 1, int(m_step)))
         Ns = list(range(int(n_min), int(n_max) + 1, int(n_step)))
-        with st.spinner("Running policy experiments..."):
-            st.session_state["comparison"] = compare_policies(cfg, Ms, Ns, int(reps))
-            st.session_state["optimization_service_target"] = float(min_service)
+        with st.spinner("Evaluating M and N combinations using the fixed inputs above..."):
+            result = compare_policies(cfg, Ms, Ns, int(reps))
+        st.session_state["optimization_results"] = result
+        st.session_state["optimization_service_target"] = float(min_service)
 
-    if "comparison" in st.session_state:
-        comparison = st.session_state["comparison"]
-        eligible = comparison[comparison["Average service level (%)"] >= min_service]
+    if "optimization_results" in st.session_state:
+        comparison = st.session_state["optimization_results"]
+        service_target = st.session_state.get("optimization_service_target", float(min_service))
+        eligible = comparison[comparison["Average service level (%)"] >= service_target]
         if len(eligible):
-            best = eligible.iloc[0]
-            st.success(f"Optimal variables: M = {int(best['Target M'])}, N = {int(best['Review interval N'])} days | Average total cost = {best['Average total cost']:,.2f} | Average service level = {best['Average service level (%)']:.2f}%")
+            best = eligible.sort_values("Average total cost").iloc[0]
+            st.success(f"Best feasible policy: M = {int(best['Target M'])}, N = {int(best['Review interval N'])} days | Average total cost = {best['Average total cost']:,.2f} | Average service level = {best['Average service level (%)']:.2f}%")
         else:
-            st.warning("No tested combination meets the required service level. Expand the M search range, reduce the N range, or review the demand and lead-time assumptions.")
+            st.warning("No tested M/N combination satisfies the service-level requirement. Expand the search range or adjust the fixed system inputs.")
         st.dataframe(comparison, use_container_width=True, hide_index=True)
         heat = comparison.pivot(index="Target M", columns="Review interval N", values="Average total cost")
         fig = px.imshow(heat, aspect="auto", color_continuous_scale="Blues",
@@ -166,6 +182,106 @@ with tab2:
                            file_name="smartstock_optimization_results.csv", mime="text/csv")
 
 with tab3:
+    st.subheader("Policy comparison")
+    st.write("Define two complete policies independently. Each policy includes its initial inventory, M, N, demand model, supplier lead-time model, cost structure, and shelf life. Both policies use matching replication seeds to make the comparison fair.")
+
+    def policy_editor(label, prefix, defaults):
+        with st.expander(label, expanded=(prefix == "A")):
+            left, right = st.columns(2)
+            with left:
+                p_initial = st.number_input("Initial inventory", 0, 10000, int(defaults.initial_stock), key=f"{prefix}_initial")
+                p_m = st.number_input("Target inventory M", 0, 20000, int(defaults.target_level), key=f"{prefix}_m")
+                p_n = st.number_input("Review interval N (days)", 1, 60, int(defaults.review_interval), key=f"{prefix}_n")
+                p_demand_dist = st.selectbox("Demand distribution", ["Normal", "Uniform"], index=["Normal", "Uniform"].index(defaults.demand_distribution), key=f"{prefix}_demand_dist")
+                if p_demand_dist == "Normal":
+                    p_demand_mean = st.number_input("Demand mean", 0.0, 1000.0, float(defaults.demand_mean), 0.5, key=f"{prefix}_demand_mean")
+                    p_demand_std = st.number_input("Demand standard deviation", 0.0, 500.0, float(defaults.demand_std), 0.5, key=f"{prefix}_demand_std")
+                    p_demand_min, p_demand_max = defaults.demand_min, defaults.demand_max
+                else:
+                    p_demand_min = st.number_input("Minimum daily demand", 0, 10000, int(defaults.demand_min), key=f"{prefix}_demand_min")
+                    p_demand_max = st.number_input("Maximum daily demand", int(p_demand_min), 10000, max(int(p_demand_min), int(defaults.demand_max)), key=f"{prefix}_demand_max")
+                    p_demand_mean, p_demand_std = defaults.demand_mean, defaults.demand_std
+                p_lead_dist = st.selectbox("Lead-time distribution", ["Normal", "Uniform"], index=["Normal", "Uniform"].index(defaults.lead_time_distribution), key=f"{prefix}_lead_dist")
+                if p_lead_dist == "Normal":
+                    p_lead_mean = st.number_input("Lead-time mean", 0.0, 365.0, float(defaults.lead_time_mean), 0.5, key=f"{prefix}_lead_mean")
+                    p_lead_std = st.number_input("Lead-time standard deviation", 0.0, 100.0, float(defaults.lead_time_std), 0.5, key=f"{prefix}_lead_std")
+                    p_lead_min, p_lead_max = defaults.lead_time_min, defaults.lead_time_max
+                else:
+                    p_lead_min = st.number_input("Minimum lead time", 0, 365, int(defaults.lead_time_min), key=f"{prefix}_lead_min")
+                    p_lead_max = st.number_input("Maximum lead time", int(p_lead_min), 365, max(int(p_lead_min), int(defaults.lead_time_max)), key=f"{prefix}_lead_max")
+                    p_lead_mean, p_lead_std = defaults.lead_time_mean, defaults.lead_time_std
+            with right:
+                p_order = st.number_input("Ordering cost per order", 0.0, 100000.0, float(defaults.ordering_cost), 1.0, key=f"{prefix}_order")
+                p_delivery = st.number_input("Delivery cost per order", 0.0, 100000.0, float(defaults.delivery_cost), 1.0, key=f"{prefix}_delivery")
+                p_holding = st.number_input("Holding cost per unit per day", 0.0, 1000.0, float(defaults.holding_cost_per_unit_day), 0.05, key=f"{prefix}_holding")
+                p_shortage = st.number_input("Shortage cost per unit", 0.0, 10000.0, float(defaults.shortage_cost_per_unit), 0.5, key=f"{prefix}_shortage")
+                p_expiry = st.number_input("Expiry cost per unit", 0.0, 10000.0, float(defaults.expiry_cost_per_unit), 0.5, key=f"{prefix}_expiry")
+                p_shelf = st.number_input("Shelf life (0 disables expiry)", 0, 365, int(defaults.shelf_life_days), key=f"{prefix}_shelf")
+            return Config(
+                days=int(days), initial_stock=int(p_initial), target_level=int(p_m), review_interval=int(p_n),
+                demand_distribution=p_demand_dist, demand_mean=float(p_demand_mean), demand_std=float(p_demand_std),
+                demand_min=int(p_demand_min), demand_max=int(p_demand_max),
+                lead_time_distribution=p_lead_dist, lead_time_mean=float(p_lead_mean), lead_time_std=float(p_lead_std),
+                lead_time_min=int(p_lead_min), lead_time_max=int(p_lead_max),
+                ordering_cost=float(p_order), delivery_cost=float(p_delivery), holding_cost_per_unit_day=float(p_holding),
+                shortage_cost_per_unit=float(p_shortage), expiry_cost_per_unit=float(p_expiry),
+                shelf_life_days=int(p_shelf), seed=int(seed)
+            )
+
+    policy_a = policy_editor("Policy A", "A", cfg)
+    policy_b_defaults = Config(**{**cfg.__dict__, "target_level": int(cfg.target_level * 1.2), "review_interval": min(60, cfg.review_interval + 1)})
+    policy_b = policy_editor("Policy B", "B", policy_b_defaults)
+    reps_compare = st.slider("Replications for each policy", 5, 100, 30, 5, key="policy_reps")
+
+    if st.button("Compare policies", type="primary", key="run_policy_comparison"):
+        summaries = {"Policy A": [], "Policy B": []}
+        with st.spinner("Running both policies with matched random seeds..."):
+            for rep in range(int(reps_compare)):
+                for name, policy in (("Policy A", policy_a), ("Policy B", policy_b)):
+                    run_cfg = Config(**{**policy.__dict__, "seed": int(seed) + rep})
+                    _, run_summary = simulate(run_cfg)
+                    summaries[name].append(run_summary)
+        rows = []
+        input_fields = [
+            ("Initial inventory", "initial_stock"), ("Target M", "target_level"),
+            ("Review interval N", "review_interval"), ("Demand distribution", "demand_distribution"),
+            ("Demand mean", "demand_mean"), ("Demand std", "demand_std"),
+            ("Demand minimum", "demand_min"), ("Demand maximum", "demand_max"),
+            ("Lead-time distribution", "lead_time_distribution"), ("Lead-time mean", "lead_time_mean"),
+            ("Lead-time std", "lead_time_std"), ("Lead-time minimum", "lead_time_min"),
+            ("Lead-time maximum", "lead_time_max"), ("Ordering cost", "ordering_cost"),
+            ("Delivery cost", "delivery_cost"), ("Holding cost/unit/day", "holding_cost_per_unit_day"),
+            ("Shortage cost/unit", "shortage_cost_per_unit"), ("Expiry cost/unit", "expiry_cost_per_unit"),
+            ("Shelf life", "shelf_life_days")
+        ]
+        metric_fields = ["Total cost", "Ordering cost", "Delivery cost", "Holding cost", "Shortage cost",
+                         "Expiry cost", "Service level (%)", "Unmet demand", "Orders placed", "Expired units",
+                         "Stockout days", "Average ending inventory"]
+        for name, policy in (("Policy A", policy_a), ("Policy B", policy_b)):
+            row = {"Policy": name}
+            for label, field in input_fields:
+                row[label] = getattr(policy, field)
+            for metric in metric_fields:
+                row[f"Average {metric}"] = float(pd.Series([x[metric] for x in summaries[name]]).mean())
+            rows.append(row)
+        result = pd.DataFrame(rows)
+        st.session_state["two_policy_results"] = result
+        st.session_state["two_policy_metrics"] = metric_fields
+
+    if "two_policy_results" in st.session_state:
+        result = st.session_state["two_policy_results"]
+        st.subheader("Full policy inputs and average results")
+        st.dataframe(result, use_container_width=True, hide_index=True)
+        metrics = st.session_state["two_policy_metrics"]
+        comparison_metrics = ["Average Total cost", "Average Service level (%)", "Average Unmet demand",
+                              "Average Orders placed", "Average Expired units", "Average Stockout days"]
+        plot_data = result[["Policy"] + comparison_metrics].melt(id_vars="Policy", var_name="Metric", value_name="Value")
+        fig = px.bar(plot_data, x="Metric", y="Value", color="Policy", barmode="group", title="Policy performance comparison")
+        st.plotly_chart(fig, use_container_width=True)
+        st.download_button("Download policy comparison (CSV)", result.to_csv(index=False).encode("utf-8"),
+                           file_name="smartstock_two_policy_comparison.csv", mime="text/csv")
+
+with tab4:
     st.subheader("Conceptual model")
     st.markdown("""
 **System:** A warehouse sells one product over a finite planning horizon.
