@@ -5,8 +5,8 @@ import plotly.graph_objects as go
 
 from simulation import Config, simulate, compare_policies, distribution_profile
 
-st.set_page_config(page_title="SmartStock | Inventory Simulator", page_icon="📦", layout="wide")
-st.title("📦 SmartStock")
+st.set_page_config(page_title="SmartStock | Inventory Simulator", page_icon="", layout="wide")
+st.title("SmartStock")
 st.caption("Stochastic inventory and warehouse management simulator")
 st.markdown("Explore how probability distributions for customer demand and supplier lead time affect service level and inventory cost.")
 
@@ -65,7 +65,7 @@ cfg = Config(
     shelf_life_days=int(shelf), seed=int(seed),
 )
 
-tab1, tab2, tab3 = st.tabs(["📊 Simulation", "🔍 Policy optimization", "📘 Model explanation"])
+tab1, tab2, tab3 = st.tabs(["Simulation", "Optimal variables finder", "Model explanation"])
 
 with tab1:
     df, summary = simulate(cfg)
@@ -122,12 +122,12 @@ with tab1:
         st.dataframe(pd.DataFrame({"Metric": list(summary.keys()), "Value": list(summary.values())}), use_container_width=True, hide_index=True)
     with right:
         st.dataframe(df, use_container_width=True, height=350)
-    st.download_button("⬇️ Download daily simulation results (CSV)", df.to_csv(index=False).encode("utf-8"),
+    st.download_button("Download daily simulation results (CSV)", df.to_csv(index=False).encode("utf-8"),
                        file_name="smartstock_daily_results.csv", mime="text/csv")
 
 with tab2:
-    st.subheader("Find a lower-cost inventory policy")
-    st.write("Compare target levels M and review intervals N. Each policy is simulated repeatedly with independent random seeds.")
+    st.subheader("Optimal variables finder")
+    st.write("Search for the target inventory level (M) and review interval (N) that minimize average total cost while meeting the required service level. Each candidate policy is tested over multiple independent simulation replications.")
     col1, col2, col3 = st.columns(3)
     with col1:
         m_min = st.number_input("Minimum M", 20, 5000, max(20, int(target * 0.6)), 10)
@@ -141,28 +141,29 @@ with tab2:
         reps = st.slider("Replications per policy", 5, 100, 20, 5)
         min_service = st.slider("Minimum acceptable service level (%)", 50, 100, 95, 1)
 
-    if st.button("▶ Run policy comparison", type="primary"):
+    if st.button("Find optimal M and N", type="primary"):
         Ms = list(range(int(m_min), int(m_max) + 1, int(m_step)))
         Ns = list(range(int(n_min), int(n_max) + 1, int(n_step)))
         with st.spinner("Running policy experiments..."):
             st.session_state["comparison"] = compare_policies(cfg, Ms, Ns, int(reps))
+            st.session_state["optimization_service_target"] = float(min_service)
 
     if "comparison" in st.session_state:
         comparison = st.session_state["comparison"]
         eligible = comparison[comparison["Average service level (%)"] >= min_service]
         if len(eligible):
             best = eligible.iloc[0]
-            st.success(f"Lowest-cost policy meeting the service-level target: M={int(best['Target M'])}, N={int(best['Review interval N'])}, average cost={best['Average total cost']:,.2f}")
+            st.success(f"Optimal variables: M = {int(best['Target M'])}, N = {int(best['Review interval N'])} days | Average total cost = {best['Average total cost']:,.2f} | Average service level = {best['Average service level (%)']:.2f}%")
         else:
-            st.warning("No tested policy meets the selected service-level target. Expand M or reduce N.")
+            st.warning("No tested combination meets the required service level. Expand the M search range, reduce the N range, or review the demand and lead-time assumptions.")
         st.dataframe(comparison, use_container_width=True, hide_index=True)
         heat = comparison.pivot(index="Target M", columns="Review interval N", values="Average total cost")
         fig = px.imshow(heat, aspect="auto", color_continuous_scale="Blues",
                         labels=dict(x="Review interval N (days)", y="Target level M", color="Average cost"),
-                        title="Average total cost by inventory policy")
+                        title="Average total cost by M and N")
         st.plotly_chart(fig, use_container_width=True)
-        st.download_button("⬇️ Download policy comparison (CSV)", comparison.to_csv(index=False).encode("utf-8"),
-                           file_name="smartstock_policy_comparison.csv", mime="text/csv")
+        st.download_button("Download optimization results (CSV)", comparison.to_csv(index=False).encode("utf-8"),
+                           file_name="smartstock_optimization_results.csv", mime="text/csv")
 
 with tab3:
     st.subheader("Conceptual model")
