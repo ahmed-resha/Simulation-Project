@@ -196,8 +196,8 @@ def simulate_factory(cfg: FactoryConfig) -> tuple[pd.DataFrame, pd.DataFrame, di
         raise ValueError("Provide independent settings for all four stations.")
     if any(x <= 0 for x in means) or any(x <= 0 for x in cfg.station_mtbf) or any(x <= 0 for x in cfg.station_repair_mean):
         raise ValueError("Processing means, MTBF, and repair means must be positive.")
-    if any(not isinstance(n, (int, np.integer)) or n < 1 or n > 50 for n in cfg.station_machine_counts):
-        raise ValueError("Each stage must have between 1 and 50 machines.")
+    if any(not isinstance(n, (int, np.integer)) or n < 1 for n in cfg.station_machine_counts):
+        raise ValueError("Each stage must have at least one machine.")
     cost_inputs = cfg.station_machine_purchase_costs + cfg.station_working_cost_per_hour + cfg.station_repair_cost_per_hour
     if any(not np.isfinite(c) or c < 0 for c in cost_inputs):
         raise ValueError("Machine, working, and repair costs must be finite and non-negative.")
@@ -389,12 +389,14 @@ def simulate_factory(cfg: FactoryConfig) -> tuple[pd.DataFrame, pd.DataFrame, di
 
 def find_optimal_machine_counts(
     base: FactoryConfig, target_throughput: float, max_total_machines: int = 12,
-    max_machines_per_stage: int = 6, replications: int = 5,
+    max_machines_per_stage: int | None = None, replications: int = 5,
 ) -> tuple[pd.DataFrame, dict[str, Any] | None]:
-    """Find the least-cost machine allocation that meets the throughput target."""
+    """Find the least-cost allocation; total search budget is the only default machine cap."""
     from itertools import product
     if target_throughput <= 0:
         raise ValueError("Target throughput must be positive.")
+    if max_machines_per_stage is None:
+        max_machines_per_stage = max_total_machines
     if replications < 1 or max_total_machines < len(STATIONS) or max_machines_per_stage < 1:
         raise ValueError("Search limits must allow at least one machine at every stage.")
     candidates = []
