@@ -20,8 +20,8 @@ streamlit run manufacturing_app.py
 - Custom distributions accept comma-separated values and matching probabilities; probabilities are normalized automatically.
 - Each station has its own processing mean, distribution type, and parameters (Normal mean and standard deviation, Uniform bounds, or Custom values and probabilities). Normal samples at or below zero are rejected.
 - Distribution profile charts and probability tables for both random inputs.
-- Independent MTBF and mean repair-time settings for every station; failures interrupt operations, which restart after repair.
-- Station-specific defect probabilities, with either final-inspection-only checks or checks after every station (immediate scrap).
+- Independent per-station MTBF and repair-duration distributions: Exponential, positive-truncated Normal, Uniform, or custom discrete values with configurable parameters.
+- Independent per-station quality models: Fixed, bounded Normal, Uniform, or custom discrete defect-probability distributions (0–100%), with either final-inspection-only checks or checks after every station.
 - Machine utilization, downtime, failures, average queue lengths, throughput, flow time, WIP, and bottleneck estimates.
 - Event-log and station-statistics CSV exports.
 - Side-by-side comparison of two independently configurable factory setups, using matched random seeds across repeated replications.
@@ -33,20 +33,20 @@ streamlit run manufacturing_app.py
 - Inter-arrival intervals are sampled from the selected distribution (Normal, Uniform, or custom discrete PMF).
 - Processing durations are sampled from the selected distribution (Normal, Uniform, or custom discrete PMF).
 - Custom values must be positive; custom probabilities must be non-negative and have a positive sum. The simulator normalizes them before sampling.
-- Machine time-to-failure and repair durations are exponentially distributed.
+- MTBF and repair durations use the distribution selected independently for each station; Normal durations are sampled conditionally on being positive.
 - A failed operation restarts from the beginning after repair; no partial progress is retained.
 - Products failing final inspection are scrapped.
 - No preventive maintenance or shift calendars. Work unfinished at the horizon remains in work-in-process.
 
 ### Configuration comparison
-Open the **Configuration comparison** tab to define Configuration A and Configuration B independently. Each setup includes the shift horizon, arrival distribution, each station's processing distribution and parameters, station-specific reliability and defect probabilities, and defect-check timing. Run multiple replications to compare average performance and standard deviations with matched random seeds.
+Open the **Configuration comparison** tab to define Configuration A and Configuration B independently. Each setup includes the shift horizon, arrival distribution, each station's processing distribution and parameters, per-station MTBF, repair-duration, and defect-probability distributions and parameters, plus defect-check timing. Run multiple replications to compare average performance and standard deviations with matched random seeds.
 
 ### Suggested experiments
 1. Compare Normal, Uniform, and custom inter-arrival times while keeping other parameters fixed.
 2. Compare Normal, Uniform, and custom processing-time distributions.
 3. Use a custom distribution with a high probability of long processing times to study queue growth.
-4. Increase MTBF or reduce repair time to measure the impact of reliability improvements.
-5. Change the defect probability and observe good output versus scrap.
+4. Compare Exponential, Normal, Uniform, and custom distributions for MTBF and repair duration at each station.
+5. Change each station's defect-probability distribution and observe good output versus scrap.
 
 ### Tests
 Run the simulation-engine tests with:
