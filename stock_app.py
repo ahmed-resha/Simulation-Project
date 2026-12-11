@@ -18,30 +18,54 @@ with st.sidebar:
     review = st.slider("Review interval N (days)", 1, 30, 7)
 
     st.header("Customer demand distribution")
-    demand_dist = st.selectbox("Demand distribution", ["Normal", "Uniform"])
+    demand_dist = st.selectbox("Demand distribution", ["Normal", "Uniform", "Custom"])
     if demand_dist == "Normal":
         demand_mean = st.number_input("Demand mean (units/day)", 0.0, 1000.0, 10.0, 0.5)
         demand_std = st.number_input("Demand standard deviation", 0.0, 500.0, 3.0, 0.5)
         demand_min, demand_max = 2, 18
         st.caption("Normal samples are rounded to whole units and negative values are clipped to zero.")
-    else:
+    elif demand_dist == "Uniform":
         demand_min = st.number_input("Minimum daily demand (units)", 0, 10000, 2)
         demand_max = st.number_input("Maximum daily demand (units)", int(demand_min), 10000, 18)
         demand_mean, demand_std = 10.0, 3.0
+        demand_custom_values, demand_custom_probabilities = (5, 10, 15, 20), (0.1, 0.4, 0.4, 0.1)
         st.caption("Uniform demand is a discrete integer sample, inclusive of both limits.")
+    else:
+        demand_mean, demand_std, demand_min, demand_max = 10.0, 3.0, 2, 18
+        demand_values_text = st.text_input("Custom demand values (units)", "5, 10, 15, 20")
+        demand_probs_text = st.text_input("Custom demand probabilities", "0.1, 0.4, 0.4, 0.1")
+        try:
+            demand_custom_values = tuple(int(x.strip()) for x in demand_values_text.split(",") if x.strip())
+            demand_custom_probabilities = tuple(float(x.strip()) for x in demand_probs_text.split(",") if x.strip())
+        except ValueError:
+            st.error("Custom demand values must be integers and probabilities must be numeric.")
+            st.stop()
+        st.caption("Enter matching non-negative integer values and probabilities. Probabilities are normalized automatically.")
 
     st.header("Supplier lead-time distribution")
-    lead_dist = st.selectbox("Lead-time distribution", ["Normal", "Uniform"])
+    lead_dist = st.selectbox("Lead-time distribution", ["Normal", "Uniform", "Custom"])
     if lead_dist == "Normal":
         lead_mean = st.number_input("Lead-time mean (days)", 0.0, 365.0, 3.0, 0.5)
         lead_std = st.number_input("Lead-time standard deviation (days)", 0.0, 100.0, 1.0, 0.5)
         lead_min, lead_max = 1, 5
         st.caption("Normal lead times are rounded to whole days and negative values are clipped to zero.")
-    else:
+    elif lead_dist == "Uniform":
         lead_min = st.number_input("Minimum lead time (days)", 0, 365, 1)
         lead_max = st.number_input("Maximum lead time (days)", int(lead_min), 365, 5)
         lead_mean, lead_std = 3.0, 1.0
+        lead_custom_values, lead_custom_probabilities = (1, 2, 3, 4, 5), (0.1, 0.2, 0.4, 0.2, 0.1)
         st.caption("Uniform lead time is a discrete integer sample, inclusive of both limits.")
+    else:
+        lead_mean, lead_std, lead_min, lead_max = 3.0, 1.0, 1, 5
+        lead_values_text = st.text_input("Custom lead-time values (days)", "1, 2, 3, 4, 5")
+        lead_probs_text = st.text_input("Custom lead-time probabilities", "0.1, 0.2, 0.4, 0.2, 0.1")
+        try:
+            lead_custom_values = tuple(int(x.strip()) for x in lead_values_text.split(",") if x.strip())
+            lead_custom_probabilities = tuple(float(x.strip()) for x in lead_probs_text.split(",") if x.strip())
+        except ValueError:
+            st.error("Custom lead-time values must be integers and probabilities must be numeric.")
+            st.stop()
+        st.caption("Enter matching non-negative integer days and probabilities. Probabilities are normalized automatically.")
 
     st.header("Cost and shelf-life parameters")
     c_order = st.number_input("Ordering cost per order", 0.0, 100000.0, 40.0, 5.0)
@@ -57,9 +81,14 @@ cfg = Config(
     review_interval=int(review), demand_distribution=demand_dist,
     demand_mean=float(demand_mean), demand_std=float(demand_std),
     demand_min=int(demand_min), demand_max=int(demand_max),
+    demand_custom_values=tuple(demand_custom_values),
+    demand_custom_probabilities=tuple(demand_custom_probabilities),
     lead_time_distribution=lead_dist, lead_time_mean=float(lead_mean),
     lead_time_std=float(lead_std), lead_time_min=int(lead_min),
-    lead_time_max=int(lead_max), ordering_cost=float(c_order),
+    lead_time_max=int(lead_max),
+    lead_time_custom_values=tuple(lead_custom_values),
+    lead_time_custom_probabilities=tuple(lead_custom_probabilities),
+    ordering_cost=float(c_order),
     delivery_cost=float(c_delivery), holding_cost_per_unit_day=float(c_hold),
     shortage_cost_per_unit=float(c_short), expiry_cost_per_unit=float(c_expiry),
     shelf_life_days=int(shelf), seed=int(seed),
@@ -91,13 +120,13 @@ with tab1:
     st.subheader("Input distribution validation")
     st.caption("These plots show theoretical probability mass only, calculated using the selected distribution and the simulator's integer rounding and zero-clipping rules.")
 
-    demand_profile = distribution_profile(demand_dist, cfg.demand_mean, cfg.demand_std, cfg.demand_min, cfg.demand_max)
+    demand_profile = distribution_profile(demand_dist, cfg.demand_mean, cfg.demand_std, cfg.demand_min, cfg.demand_max, cfg.demand_custom_values, cfg.demand_custom_probabilities)
     demand_fig = go.Figure()
     demand_fig.add_bar(x=demand_profile["Value"], y=demand_profile["Theoretical probability"], name="Theoretical probability")
     demand_fig.update_layout(title=f"Daily demand — {demand_dist}", xaxis_title="Demand (units)", yaxis_title="Probability", bargap=0.15)
     st.plotly_chart(demand_fig, use_container_width=True)
 
-    lead_profile = distribution_profile(lead_dist, cfg.lead_time_mean, cfg.lead_time_std, cfg.lead_time_min, cfg.lead_time_max)
+    lead_profile = distribution_profile(lead_dist, cfg.lead_time_mean, cfg.lead_time_std, cfg.lead_time_min, cfg.lead_time_max, cfg.lead_time_custom_values, cfg.lead_time_custom_probabilities)
     lead_fig = go.Figure()
     lead_fig.add_bar(x=lead_profile["Value"], y=lead_profile["Theoretical probability"], name="Theoretical probability")
     lead_fig.update_layout(title=f"Supplier lead time — {lead_dist}", xaxis_title="Lead time (days)", yaxis_title="Probability", bargap=0.15)
