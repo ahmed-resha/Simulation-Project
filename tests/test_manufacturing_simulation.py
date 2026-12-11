@@ -50,11 +50,11 @@ class ManufacturingSimulationTests(unittest.TestCase):
 
     def test_station_reliability_and_quality_distributions_run(self):
         cfg = FactoryConfig(horizon=120, seed=23,
-            station_mtbf_distributions=('Uniform', 'Normal', 'Custom', 'Exponential'),
+            station_mtbf_distributions=('Uniform', 'Normal', 'Custom', 'Normal'),
             station_mtbf_uniform_min=(100.0, 1.0, 1.0, 1.0), station_mtbf_uniform_max=(200.0, 200.0, 200.0, 200.0),
             station_mtbf_stds=(10.0,) * 4, station_mtbf_custom_values=((100.0, 200.0),) * 4,
             station_mtbf_custom_probabilities=((0.5, 0.5),) * 4,
-            station_repair_distributions=('Uniform', 'Normal', 'Custom', 'Exponential'),
+            station_repair_distributions=('Uniform', 'Normal', 'Custom', 'Normal'),
             station_repair_uniform_min=(1.0,) * 4, station_repair_uniform_max=(5.0,) * 4,
             station_repair_stds=(1.0,) * 4, station_repair_custom_values=((1.0, 3.0),) * 4,
             station_repair_custom_probabilities=((0.5, 0.5),) * 4, defect_check_mode='After each station',
@@ -64,6 +64,37 @@ class ManufacturingSimulationTests(unittest.TestCase):
             station_defect_custom_values=((0.0, 0.1),) * 4, station_defect_custom_probabilities=((0.5, 0.5),) * 4)
         _, _, summary = simulate_factory(cfg)
         self.assertGreater(summary['Products arrived'], 0)
+
+    def test_exponential_reliability_distribution_is_not_supported(self):
+        rng = np.random.default_rng(1)
+        with self.assertRaises(ValueError):
+            sample_reliability_distribution(
+                rng, "Exponential", 10.0, 1.0, 1.0, 20.0, (), (), "MTBF"
+            )
+
+    def test_configurable_machine_counts_are_used_by_each_stage(self):
+        cfg = FactoryConfig(
+            horizon=90, station_machine_counts=(2, 1, 3, 2),
+            station_mtbf=(100000.0,) * 4,
+            station_defect_probabilities=(0.0,) * 4,
+        )
+        _, stations, _ = simulate_factory(cfg)
+        self.assertEqual(stations["Machines"].tolist(), [2, 1, 3, 2])
+
+    def test_machine_optimizer_finds_smallest_feasible_allocation(self):
+        from manufacturing_simulation import find_optimal_machine_counts
+        base = FactoryConfig(horizon=60, seed=5, station_mtbf=(100000.0,) * 4)
+        results, recommendation = find_optimal_machine_counts(
+            base, target_throughput=0.1, max_total_machines=5,
+            max_machines_per_stage=2, replications=2,
+        )
+        self.assertIsNotNone(recommendation)
+        self.assertTrue(recommendation["Target met"])
+        self.assertEqual(
+            recommendation["Total machines"],
+            results.loc[results["Target met"], "Total machines"].min(),
+        )
+
     def test_custom_distribution_is_sampled_according_to_pmf(self):
         rng = np.random.default_rng(123)
         draws = [
