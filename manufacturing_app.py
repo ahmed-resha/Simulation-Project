@@ -233,15 +233,39 @@ with tab3:
                         st.stop()
 
             with right:
-                st.markdown("**Station mean processing times**")
-                p_cutting = st.number_input("Cutting mean (min)", 0.1, 1000.0, float(defaults.cutting_mean), 0.5, key=f"{prefix}_cutting")
-                p_drilling = st.number_input("Drilling mean (min)", 0.1, 1000.0, float(defaults.drilling_mean), 0.5, key=f"{prefix}_drilling")
-                p_assembly = st.number_input("Assembly mean (min)", 0.1, 1000.0, float(defaults.assembly_mean), 0.5, key=f"{prefix}_assembly")
-                p_inspection = st.number_input("Inspection mean (min)", 0.1, 1000.0, float(defaults.inspection_mean), 0.5, key=f"{prefix}_inspection")
-                st.markdown("**Reliability and quality**")
-                p_mtbf = st.number_input("Mean time between failures (min)", 1.0, 10000.0, float(defaults.mtbf), 10.0, key=f"{prefix}_mtbf")
-                p_repair = st.number_input("Mean repair time (min)", 0.1, 2000.0, float(defaults.repair_mean), 1.0, key=f"{prefix}_repair")
-                p_defects = st.slider("Defect probability (%)", 0, 100, int(round(defaults.defect_probability * 100)), 1, key=f"{prefix}_defects")
+                st.markdown("**Independent station settings**")
+                p_means, p_dists, p_cvs, p_mins, p_maxs = [], [], [], [], []
+                p_values, p_probs, p_mtbfs, p_repairs, p_defect_probs = [], [], [], [], []
+                defaults_means = [defaults.cutting_mean, defaults.drilling_mean, defaults.assembly_mean, defaults.inspection_mean]
+                for i, station in enumerate(STATIONS):
+                    with st.expander(station, expanded=(i == 0)):
+                        p_means.append(st.number_input(f"{station} mean processing time", 0.1, 1000.0, float(defaults_means[i]), 0.5, key=f"{prefix}_{station}_mean"))
+                        kinds = ["Normal", "Uniform", "Custom"]
+                        default_kind = defaults.station_distributions[i]
+                        kind = st.selectbox(f"{station} distribution", kinds, index=kinds.index(default_kind), key=f"{prefix}_{station}_dist")
+                        p_dists.append(kind)
+                        cv_i, min_i, max_i = defaults.station_cvs[i], defaults.station_uniform_min[i], defaults.station_uniform_max[i]
+                        vals_i, probs_i = defaults.station_custom_values[i], defaults.station_custom_probabilities[i]
+                        if kind == "Normal":
+                            cv_i = st.slider(f"{station} CV", 0.0, 1.5, float(cv_i), 0.05, key=f"{prefix}_{station}_cv")
+                        elif kind == "Uniform":
+                            min_i = st.number_input(f"{station} minimum time", 0.1, 1000.0, float(min_i), 0.5, key=f"{prefix}_{station}_min")
+                            max_i = st.number_input(f"{station} maximum time", float(min_i), 2000.0, max(float(min_i), float(max_i)), 0.5, key=f"{prefix}_{station}_max")
+                        else:
+                            raw_values = st.text_input(f"{station} custom values", ", ".join(map(str, vals_i)), key=f"{prefix}_{station}_values")
+                            raw_probs = st.text_input(f"{station} custom probabilities", ", ".join(map(str, probs_i)), key=f"{prefix}_{station}_probs")
+                            try:
+                                vals_i = tuple(float(x.strip()) for x in raw_values.split(",") if x.strip())
+                                probs_i = tuple(float(x.strip()) for x in raw_probs.split(",") if x.strip())
+                            except ValueError:
+                                st.error(f"{station}: custom entries must be numeric.")
+                                st.stop()
+                        p_cvs.append(cv_i); p_mins.append(min_i); p_maxs.append(max_i)
+                        p_values.append(tuple(vals_i)); p_probs.append(tuple(probs_i))
+                        p_mtbfs.append(st.number_input(f"{station} MTBF (min)", 1.0, 10000.0, float(defaults.station_mtbf[i]), 10.0, key=f"{prefix}_{station}_mtbf"))
+                        p_repairs.append(st.number_input(f"{station} mean repair time (min)", 0.1, 2000.0, float(defaults.station_repair_mean[i]), 1.0, key=f"{prefix}_{station}_repair"))
+                        p_defect_probs.append(st.slider(f"{station} defect probability (%)", 0, 100, int(round(defaults.station_defect_probabilities[i]*100)), 1, key=f"{prefix}_{station}_defect") / 100.0)
+                p_check_mode = st.selectbox("Defect check timing", ["Final inspection only", "After each station"], index=["Final inspection only", "After each station"].index(defaults.defect_check_mode), key=f"{prefix}_defect_mode")
                 p_seed = st.number_input("Base random seed", 0, 999999, int(defaults.seed), key=f"{prefix}_seed")
 
             return FactoryConfig(
@@ -252,9 +276,12 @@ with tab3:
                 processing_distribution=p_processing_dist, processing_cv=float(p_cv),
                 processing_min=float(p_processing_min), processing_max=float(p_processing_max),
                 processing_custom_values=tuple(p_processing_values), processing_custom_probabilities=tuple(p_processing_probs),
-                cutting_mean=float(p_cutting), drilling_mean=float(p_drilling), assembly_mean=float(p_assembly),
-                inspection_mean=float(p_inspection), mtbf=float(p_mtbf), repair_mean=float(p_repair),
-                defect_probability=float(p_defects) / 100.0, seed=int(p_seed),
+                cutting_mean=float(p_means[0]), drilling_mean=float(p_means[1]), assembly_mean=float(p_means[2]),
+                inspection_mean=float(p_means[3]), station_distributions=tuple(p_dists), station_cvs=tuple(p_cvs),
+                station_uniform_min=tuple(p_mins), station_uniform_max=tuple(p_maxs),
+                station_custom_values=tuple(p_values), station_custom_probabilities=tuple(p_probs),
+                station_mtbf=tuple(p_mtbfs), station_repair_mean=tuple(p_repairs),
+                defect_check_mode=p_check_mode, station_defect_probabilities=tuple(p_defect_probs), seed=int(p_seed),
             )
 
     config_a = factory_config_editor("Configuration A", "A", cfg)
