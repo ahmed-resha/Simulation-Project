@@ -406,7 +406,7 @@ $$
 \text{Assembly}\rightarrow\text{Inspection}
 $$
 
-Each stage has a configurable number of parallel identical machines sharing one FIFO input queue. Let $A_i$ denote the inter-arrival interval between products.
+Each stage has a configurable number of parallel identical machines sharing one FIFO input queue. The machine count is an optimization decision as well as a user input. Let $A_i$ denote the inter-arrival interval between products.
 
 **Normal inter-arrival or processing time (positive-truncated Normal)**
 
@@ -445,17 +445,9 @@ Each station has its own independent distribution type and parameters: Normal me
 
 Each station independently selects a distribution for its time between failures (MTBF) and repair duration:
 
-- **Exponential:** configured mean is the scale parameter; rate $\lambda=1/\mu$.
 - **Normal:** configured mean and standard deviation; non-positive samples are rejected.
 - **Uniform:** configured positive minimum and maximum.
 - **Custom:** discrete values with normalized non-negative weights.
-
-The Exponential density is:
-
-$
-f(t)=\lambda e^{-\lambda t},\quad t\geq0,
-\qquad E[T]=\frac{1}{\lambda}
-$
 
 A failure interrupts an active operation. The operation restarts from the beginning after repair; previously completed processing on that product is not retained. The event engine processes arrivals, completions, failures, and repairs in chronological order.
 
@@ -504,7 +496,11 @@ $$
 
 The station with the largest time-weighted average queue is labelled the estimated bottleneck.
 
-### 5. System-level performance equations
+### 5. Machine-allocation optimization
+
+The optimizer enumerates integer allocations $(m_1,m_2,m_3,m_4)$ within the selected per-stage and total-machine limits. Each candidate is simulated over multiple replications using matched seeds. It recommends the allocation with the **fewest total machines** whose mean throughput meets the target. Ties are resolved by lower throughput standard deviation, then higher mean throughput. If no allocation meets the target, no feasible recommendation is reported and the tested results are shown.
+
+### 6. System-level performance equations
 
 Let $N_a$ be products that arrive by the horizon, $N_g$ good products completed, and $N_s$ products scrapped.
 
@@ -541,7 +537,7 @@ $$
 
 Products still waiting or being processed when the horizon ends remain in WIP.
 
-### 6. Configuration/scenario comparison
+### 7. Configuration/scenario comparison
 
 For each configuration and metric $X$, the simulator runs $R$ replications. Replication seeds are matched across configurations (the same seed is used for replication index $r$).
 
