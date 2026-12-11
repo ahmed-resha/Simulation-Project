@@ -139,7 +139,6 @@ with st.sidebar:
             station_custom_probabilities.append(probs)
             st.markdown("**Reliability and quality — independent distributions**")
             reliability_records.append(reliability_quality_editor(station, "main", FactoryConfig(), i))
-    defect_check_mode = st.selectbox("Defect check timing", ["Final inspection only", "After each station"], help="Final inspection only checks at Inspection. After each station checks immediately after every operation.")
 
 cfg = FactoryConfig(
     horizon=float(horizon), arrival_distribution=arrival_distribution,
@@ -151,7 +150,6 @@ cfg = FactoryConfig(
     station_distributions=tuple(station_distributions), station_stds=tuple(station_stds),
     station_uniform_min=tuple(station_uniform_min), station_uniform_max=tuple(station_uniform_max),
     station_custom_values=tuple(station_custom_values), station_custom_probabilities=tuple(station_custom_probabilities),
-    defect_check_mode=defect_check_mode,
     station_machine_counts=tuple(int(x) for x in machine_counts),
     station_machine_purchase_costs=tuple(machine_purchase_costs),
     station_working_cost_per_hour=tuple(working_cost_rates),
@@ -349,7 +347,6 @@ with tab3:
                         p_stds.append(std_i); p_mins.append(min_i); p_maxs.append(max_i)
                         p_values.append(tuple(vals_i)); p_probs.append(tuple(probs_i))
                         reliability_records.append(reliability_quality_editor(station, prefix, defaults, i))
-                p_check_mode = st.selectbox("Defect check timing", ["Final inspection only", "After each station"], index=["Final inspection only", "After each station"].index(defaults.defect_check_mode), key=f"{prefix}_defect_mode")
                 p_seed = st.number_input("Base random seed", 0, 999999, int(defaults.seed), key=f"{prefix}_seed")
 
             return FactoryConfig(
@@ -361,7 +358,7 @@ with tab3:
                 inspection_mean=float(p_means[3]), station_distributions=tuple(p_dists), station_stds=tuple(p_stds),
                 station_uniform_min=tuple(p_mins), station_uniform_max=tuple(p_maxs),
                 station_custom_values=tuple(p_values), station_custom_probabilities=tuple(p_probs),
-                defect_check_mode=p_check_mode, station_machine_counts=tuple(int(x) for x in p_machine_counts),
+                station_machine_counts=tuple(int(x) for x in p_machine_counts),
                 station_machine_purchase_costs=tuple(p_purchase_costs),
                 station_working_cost_per_hour=tuple(p_working_costs),
                 station_repair_cost_per_hour=tuple(p_repair_costs),
