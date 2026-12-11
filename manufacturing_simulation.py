@@ -31,6 +31,16 @@ class FactoryConfig:
     mtbf: float = 240.0
     repair_mean: float = 20.0
     defect_probability: float = 0.04
+    station_distributions: tuple[str, ...] = ("Normal",) * 4
+    station_cvs: tuple[float, ...] = (0.20,) * 4
+    station_uniform_min: tuple[float, ...] = (0.5,) * 4
+    station_uniform_max: tuple[float, ...] = (10.0,) * 4
+    station_custom_values: tuple[tuple[float, ...], ...] = ((1.0, 2.0, 4.0, 6.0, 8.0),) * 4
+    station_custom_probabilities: tuple[tuple[float, ...], ...] = ((0.1, 0.2, 0.4, 0.2, 0.1),) * 4
+    station_mtbf: tuple[float, ...] = (240.0,) * 4
+    station_repair_mean: tuple[float, ...] = (20.0,) * 4
+    defect_check_mode: str = "Final inspection only"
+    station_defect_probabilities: tuple[float, ...] = (0.0, 0.0, 0.0, 0.04)
     seed: int = 42
 
 
@@ -121,17 +131,22 @@ def simulate_factory(cfg: FactoryConfig) -> tuple[pd.DataFrame, pd.DataFrame, di
     if cfg.horizon <= 0:
         raise ValueError("Horizon must be positive.")
     means = [cfg.cutting_mean, cfg.drilling_mean, cfg.assembly_mean, cfg.inspection_mean]
-    if any(x <= 0 for x in means) or cfg.mtbf <= 0 or cfg.repair_mean <= 0:
+    if len(cfg.station_distributions) != 4 or len(cfg.station_cvs) != 4 or len(cfg.station_uniform_min) != 4 or len(cfg.station_uniform_max) != 4 or len(cfg.station_custom_values) != 4 or len(cfg.station_custom_probabilities) != 4 or len(cfg.station_mtbf) != 4 or len(cfg.station_repair_mean) != 4 or len(cfg.station_defect_probabilities) != 4:
+        raise ValueError("Provide independent settings for all four stations.")
+    if any(x <= 0 for x in means) or any(x <= 0 for x in cfg.station_mtbf) or any(x <= 0 for x in cfg.station_repair_mean):
         raise ValueError("Processing means, MTBF, and repair means must be positive.")
-    if not 0 <= cfg.defect_probability <= 1:
-        raise ValueError("Defect probability must be between 0 and 1.")
+    if cfg.defect_check_mode not in ("After each station", "Final inspection only"):
+        raise ValueError("Choose After each station or Final inspection only for defect checks.")
+    if any(not 0 <= p <= 1 for p in cfg.station_defect_probabilities):
+        raise ValueError("Each station defect probability must be between 0 and 1.")
     # Validate distribution parameters before starting the event loop.
     sample_distribution(np.random.default_rng(1), cfg.arrival_distribution, cfg.arrival_mean,
                         cfg.arrival_std, cfg.arrival_min, cfg.arrival_max,
                         cfg.arrival_custom_values, cfg.arrival_custom_probabilities, "Arrival interval")
-    sample_distribution(np.random.default_rng(1), cfg.processing_distribution, means[0],
-                        means[0] * cfg.processing_cv, cfg.processing_min, cfg.processing_max,
-                        cfg.processing_custom_values, cfg.processing_custom_probabilities, "Processing time")
+    for i, station in enumerate(STATIONS):
+        sample_distribution(np.random.default_rng(1), cfg.station_distributions[i], means[i],
+                            means[i] * cfg.station_cvs[i], cfg.station_uniform_min[i], cfg.station_uniform_max[i],
+                            cfg.station_custom_values[i], cfg.station_custom_probabilities[i], f"{station} processing time")
 
     rng = np.random.default_rng(cfg.seed)
     events: list[tuple[float, int, str, dict[str, Any]]] = []
@@ -160,9 +175,10 @@ def simulate_factory(cfg: FactoryConfig) -> tuple[pd.DataFrame, pd.DataFrame, di
 
     def process_duration(station: int) -> float:
         mean = means[station]
-        return sample_distribution(rng, cfg.processing_distribution, mean, mean * cfg.processing_cv,
-                                   cfg.processing_min, cfg.processing_max, cfg.processing_custom_values,
-                                   cfg.processing_custom_probabilities, "Processing time")
+        return sample_distribution(rng, cfg.station_distributions[station], mean, mean * cfg.station_cvs[station],
+                                   cfg.station_uniform_min[station], cfg.station_uniform_max[station],
+                                   cfg.station_custom_values[station], cfg.station_custom_probabilities[station],
+                                   f"{STATIONS[station]} processing time")
 
     def start_machine(i: int, now: float) -> None:
         machine = machines[i]
@@ -175,7 +191,7 @@ def simulate_factory(cfg: FactoryConfig) -> tuple[pd.DataFrame, pd.DataFrame, di
         machine["operation_id"] += 1
         op_id = machine["operation_id"]
         schedule(now + duration, "finish", {"station": i, "product": pid, "duration": duration, "operation_id": op_id})
-        schedule(now + float(rng.exponential(cfg.mtbf)), "failure", {"station": i, "operation_id": op_id})
+        schedule(now + float(rng.exponential(cfg.station_mtbf[i])), "failure", {"station": i, "operation_id": op_id})
         timeline.append({"Time": now, "Event": "Started", "Station": STATIONS[i], "Product": pid})
 
     schedule(sample_arrival_interval(), "arrival", {})
@@ -207,14 +223,19 @@ def simulate_factory(cfg: FactoryConfig) -> tuple[pd.DataFrame, pd.DataFrame, di
             machine["busy_time"] += duration
             machine["completed"] += 1
             timeline.append({"Time": now, "Event": "Completed", "Station": STATIONS[i], "Product": pid})
-            if i == len(STATIONS) - 1:
-                if rng.random() < cfg.defect_probability:
-                    scrapped += 1
-                    timeline.append({"Time": now, "Event": "Scrapped", "Station": "Output", "Product": pid})
-                else:
-                    completed += 1
-                    total_flow += now - products[pid]["arrival"]
-                    timeline.append({"Time": now, "Event": "Finished", "Station": "Output", "Product": pid})
+            check_here = cfg.defect_check_mode == "After each station" or i == len(STATIONS) - 1
+            defect_probability = cfg.station_defect_probabilities[i]
+            if cfg.defect_check_mode == "Final inspection only" and i == len(STATIONS) - 1 and cfg.station_defect_probabilities == (0.0, 0.0, 0.0, 0.04):
+                defect_probability = cfg.defect_probability
+            is_defective = check_here and rng.random() < defect_probability
+            if is_defective:
+                scrapped += 1
+                timeline.append({"Time": now, "Event": "Scrapped", "Station": STATIONS[i], "Product": pid})
+                products.pop(pid, None)
+            elif i == len(STATIONS) - 1:
+                completed += 1
+                total_flow += now - products[pid]["arrival"]
+                timeline.append({"Time": now, "Event": "Finished", "Station": "Output", "Product": pid})
                 products.pop(pid, None)
             else:
                 machines[i + 1]["queue"].append(pid)
@@ -230,7 +251,7 @@ def simulate_factory(cfg: FactoryConfig) -> tuple[pd.DataFrame, pd.DataFrame, di
                 machine["failures"] += 1
                 if machine["last_start"] is not None:
                     machine["busy_time"] += max(0.0, now - machine["last_start"])
-                repair = float(rng.exponential(cfg.repair_mean))
+                repair = float(rng.exponential(cfg.station_repair_mean[i]))
                 schedule(now + repair, "repair", {"station": i, "repair": repair})
                 timeline.append({"Time": now, "Event": "Breakdown", "Station": STATIONS[i], "Product": None})
 
@@ -305,7 +326,10 @@ def compare_factory_configurations(configurations: dict[str, FactoryConfig], rep
         "processing_cv", "processing_min", "processing_max",
         "processing_custom_values", "processing_custom_probabilities",
         "cutting_mean", "drilling_mean", "assembly_mean", "inspection_mean",
-        "mtbf", "repair_mean", "defect_probability",
+        "mtbf", "repair_mean", "defect_probability", "station_distributions", "station_cvs",
+        "station_uniform_min", "station_uniform_max", "station_custom_values",
+        "station_custom_probabilities", "station_mtbf", "station_repair_mean",
+        "defect_check_mode", "station_defect_probabilities",
     )
     rows = []
     seed_base = next(iter(configurations.values())).seed
