@@ -3,7 +3,7 @@ import pandas as pd
 import plotly.express as px
 import plotly.graph_objects as go
 
-from simulation import Config, simulate, compare_policies, distribution_profile
+from stock_simulation import Config, simulate, compare_policies, distribution_profile
 
 st.set_page_config(page_title="SmartStock | Inventory Simulator", page_icon="", layout="wide")
 st.title("SmartStock")
