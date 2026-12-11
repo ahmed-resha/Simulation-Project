@@ -51,9 +51,7 @@ with st.sidebar:
     station_uniform_max = []
     station_custom_values = []
     station_custom_probabilities = []
-    station_mtbf = []
-    station_repair_mean = []
-    station_defect_probabilities = []
+    reliability_records = []
     st.header("Station-specific settings")
     mean_defaults = [3.0, 4.0, 5.0, 2.0]
     for i, station in enumerate(STATIONS):
@@ -82,10 +80,8 @@ with st.sidebar:
             station_uniform_max.append(hi)
             station_custom_values.append(values)
             station_custom_probabilities.append(probs)
-            st.markdown("**Reliability and quality**")
-            station_mtbf.append(st.number_input(f"{station} MTBF (min)", 1.0, 10000.0, 240.0, 10.0, key=f"main_{station}_mtbf"))
-            station_repair_mean.append(st.number_input(f"{station} mean repair time (min)", 0.1, 2000.0, 20.0, 1.0, key=f"main_{station}_repair"))
-            station_defect_probabilities.append(st.slider(f"{station} defect probability (%)", 0, 100, 4 if i == 3 else 0, 1, key=f"main_{station}_defect") / 100.0)
+            st.markdown("**Reliability and quality — independent distributions**")
+            reliability_records.append(reliability_quality_editor(station, "main", FactoryConfig(), i))
     defect_check_mode = st.selectbox("Defect check timing", ["Final inspection only", "After each station"], help="Final inspection only checks at Inspection. After each station checks immediately after every operation.")
 
 cfg = FactoryConfig(
@@ -98,8 +94,8 @@ cfg = FactoryConfig(
     station_distributions=tuple(station_distributions), station_stds=tuple(station_stds),
     station_uniform_min=tuple(station_uniform_min), station_uniform_max=tuple(station_uniform_max),
     station_custom_values=tuple(station_custom_values), station_custom_probabilities=tuple(station_custom_probabilities),
-    station_mtbf=tuple(station_mtbf), station_repair_mean=tuple(station_repair_mean),
-    defect_check_mode=defect_check_mode, station_defect_probabilities=tuple(station_defect_probabilities),
+    defect_check_mode=defect_check_mode,
+    **reliability_quality_config_kwargs(reliability_records),
     seed=int(seed),
 )
 
@@ -219,7 +215,8 @@ with tab3:
             with right:
                 st.markdown("**Independent station settings**")
                 p_means, p_dists, p_stds, p_mins, p_maxs = [], [], [], [], []
-                p_values, p_probs, p_mtbfs, p_repairs, p_defect_probs = [], [], [], [], []
+                p_values, p_probs = [], []
+                reliability_records = []
                 defaults_means = [defaults.cutting_mean, defaults.drilling_mean, defaults.assembly_mean, defaults.inspection_mean]
                 for i, station in enumerate(STATIONS):
                     with st.expander(station, expanded=(i == 0)):
@@ -246,9 +243,7 @@ with tab3:
                                 st.stop()
                         p_stds.append(std_i); p_mins.append(min_i); p_maxs.append(max_i)
                         p_values.append(tuple(vals_i)); p_probs.append(tuple(probs_i))
-                        p_mtbfs.append(st.number_input(f"{station} MTBF (min)", 1.0, 10000.0, float(defaults.station_mtbf[i]), 10.0, key=f"{prefix}_{station}_mtbf"))
-                        p_repairs.append(st.number_input(f"{station} mean repair time (min)", 0.1, 2000.0, float(defaults.station_repair_mean[i]), 1.0, key=f"{prefix}_{station}_repair"))
-                        p_defect_probs.append(st.slider(f"{station} defect probability (%)", 0, 100, int(round(defaults.station_defect_probabilities[i]*100)), 1, key=f"{prefix}_{station}_defect") / 100.0)
+                        reliability_records.append(reliability_quality_editor(station, prefix, defaults, i))
                 p_check_mode = st.selectbox("Defect check timing", ["Final inspection only", "After each station"], index=["Final inspection only", "After each station"].index(defaults.defect_check_mode), key=f"{prefix}_defect_mode")
                 p_seed = st.number_input("Base random seed", 0, 999999, int(defaults.seed), key=f"{prefix}_seed")
 
@@ -261,8 +256,8 @@ with tab3:
                 inspection_mean=float(p_means[3]), station_distributions=tuple(p_dists), station_stds=tuple(p_stds),
                 station_uniform_min=tuple(p_mins), station_uniform_max=tuple(p_maxs),
                 station_custom_values=tuple(p_values), station_custom_probabilities=tuple(p_probs),
-                station_mtbf=tuple(p_mtbfs), station_repair_mean=tuple(p_repairs),
-                defect_check_mode=p_check_mode, station_defect_probabilities=tuple(p_defect_probs), seed=int(p_seed),
+                defect_check_mode=p_check_mode,
+                **reliability_quality_config_kwargs(reliability_records), seed=int(p_seed),
             )
 
     config_a = factory_config_editor("Configuration A", "A", cfg)
