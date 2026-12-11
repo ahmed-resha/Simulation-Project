@@ -200,20 +200,20 @@ with tab1:
                            file_name="smartstock_optimization_results.csv", mime="text/csv")
 
 with tab2:
-        st.subheader("Input distribution validation")
-        st.caption("These plots show theoretical probability mass only, calculated using the selected distribution and the simulator's integer rounding and zero-clipping rules.")
+    st.subheader("Input distribution validation")
+    st.caption("These plots show theoretical probability mass only, calculated using the selected distribution and the simulator's integer rounding and zero-clipping rules.")
     
-        demand_profile = distribution_profile(demand_dist, cfg.demand_mean, cfg.demand_std, cfg.demand_min, cfg.demand_max, cfg.demand_custom_values, cfg.demand_custom_probabilities)
-        demand_fig = go.Figure()
-        demand_fig.add_bar(x=demand_profile["Value"], y=demand_profile["Theoretical probability"], name="Theoretical probability")
-        demand_fig.update_layout(title=f"Daily demand — {demand_dist}", xaxis_title="Demand (units)", yaxis_title="Probability", bargap=0.15)
-        st.plotly_chart(demand_fig, use_container_width=True)
+    demand_profile = distribution_profile(demand_dist, cfg.demand_mean, cfg.demand_std, cfg.demand_min, cfg.demand_max, cfg.demand_custom_values, cfg.demand_custom_probabilities)
+    demand_fig = go.Figure()
+    demand_fig.add_bar(x=demand_profile["Value"], y=demand_profile["Theoretical probability"], name="Theoretical probability")
+    demand_fig.update_layout(title=f"Daily demand — {demand_dist}", xaxis_title="Demand (units)", yaxis_title="Probability", bargap=0.15)
+    st.plotly_chart(demand_fig, use_container_width=True)
     
-        lead_profile = distribution_profile(lead_dist, cfg.lead_time_mean, cfg.lead_time_std, cfg.lead_time_min, cfg.lead_time_max, cfg.lead_time_custom_values, cfg.lead_time_custom_probabilities)
-        lead_fig = go.Figure()
-        lead_fig.add_bar(x=lead_profile["Value"], y=lead_profile["Theoretical probability"], name="Theoretical probability")
-        lead_fig.update_layout(title=f"Supplier lead time — {lead_dist}", xaxis_title="Lead time (days)", yaxis_title="Probability", bargap=0.15)
-        st.plotly_chart(lead_fig, use_container_width=True)
+    lead_profile = distribution_profile(lead_dist, cfg.lead_time_mean, cfg.lead_time_std, cfg.lead_time_min, cfg.lead_time_max, cfg.lead_time_custom_values, cfg.lead_time_custom_probabilities)
+    lead_fig = go.Figure()
+    lead_fig.add_bar(x=lead_profile["Value"], y=lead_profile["Theoretical probability"], name="Theoretical probability")
+    lead_fig.update_layout(title=f"Supplier lead time — {lead_dist}", xaxis_title="Lead time (days)", yaxis_title="Probability", bargap=0.15)
+    st.plotly_chart(lead_fig, use_container_width=True)
 
 with tab3:
     st.subheader("Configuration comparison")
