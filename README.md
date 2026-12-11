@@ -24,10 +24,9 @@ streamlit run manufacturing_app.py
 - Independent per-station quality models: Fixed, bounded Normal, Uniform, or custom discrete defect-probability distributions (0–100%), with either final-inspection-only checks or checks after every station.
 - Machine utilization, downtime, failures, average queue lengths, throughput, flow time, WIP, and bottleneck estimates.
 - Per-stage machine purchase cost, working cost per busy machine-hour, and repair cost per downtime-hour, with station-level and total cost breakdowns.
-- Cost-aware machine-allocation optimization: lowest total capital and operating cost subject to a throughput target.
 - Event-log and station-statistics CSV exports.
 - Configurable parallel machine counts (1–50) for each stage.
-- An optimal machine-allocation finder that enumerates machine-count combinations and recommends the lowest-cost allocation meeting a throughput target; ties are resolved using throughput variability and then mean throughput.
+- A cost-aware machine-allocation finder that enumerates machine-count combinations and recommends the lowest-cost allocation meeting a throughput target; ties are resolved by fewer machines, lower throughput variability, then higher mean throughput.
 - Side-by-side comparison of two independently configurable factory setups, using matched random seeds across repeated replications.
 - Mean and standard deviation for throughput, completed/scrapped products, flow time, completion rate, and work-in-process.
 - Full configuration-input comparison table, selectable performance charts, CSV export, and reproducible random seeds.
@@ -38,6 +37,7 @@ streamlit run manufacturing_app.py
 - Processing durations are sampled from the selected distribution (Normal, Uniform, or custom discrete PMF).
 - Custom values must be positive; custom probabilities must be non-negative and have a positive sum. The simulator normalizes them before sampling.
 - MTBF and repair durations use the distribution selected independently for each station; Normal durations are sampled conditionally on being positive.
+- Machine purchase cost is counted once per machine as capital expenditure. Working cost is charged per busy machine-hour, and repair cost per downtime-hour; all three are reported per station and summed for the run.
 - A failed operation is returned to the front of that station's queue and restarts from the beginning after its machine is repaired.
 - Products failing final inspection are scrapped.
 - No preventive maintenance or shift calendars. Work unfinished at the horizon remains in work-in-process.
