@@ -333,39 +333,172 @@ with tab3:
                            file_name="smartstock_two_policy_comparison.csv", mime="text/csv")
 
 with tab4:
-    st.subheader("Conceptual model")
-    st.markdown("""
-**System:** A warehouse sells one product over a finite planning horizon.
+    st.subheader("Model explanation and equations")
+    st.markdown(r"""
+### 1. Random input distributions
 
-**Random input distributions**
-- **Daily demand:** Normal (mean μ, standard deviation σ) or discrete Uniform (minimum and maximum).
-- **Supplier lead time:** Normal (mean μ, standard deviation σ) or discrete Uniform (minimum and maximum days).
-- Normal demand and lead-time samples are rounded to integers; negative values are clipped to zero.
+Let (X) represent daily demand or supplier lead time.
 
-**State variables**
-- On-hand inventory: physical stock currently available.
-- On-order inventory: stock ordered but not yet received.
-- Inventory position: on-hand + on-order stock.
+**Normal distribution (rounded and clipped to non-negative integers)**
 
-**Periodic-review policy**
-Every N days, calculate the order quantity to raise inventory position toward M:
+\[
+Z\sim\mathcal N(\mu,\sigma^2),\qquad
+X=\max(0,\operatorname{round}(Z))
+\]
 
-`Q_i = max(0, M - inventory_position)`
+The theoretical probability of each integer outcome is:
 
-Unmet demand is counted as lost sales. Orders arrive after the sampled lead time.
+\[
+P(X=0)=P(Z<0.5)=\Phi\left(\frac{0.5-\mu}{\sigma}\right)
+\]
+\[
+P(X=k)=\Phi\left(\frac{k+0.5-\mu}{\sigma}\right)
+-\Phi\left(\frac{k-0.5-\mu}{\sigma}\right),\quad k\geq1
+\]
 
-**Cost model**
-Total cost = ordering + delivery + holding + shortage + expiry costs.
+where \(\Phi\) is the standard Normal cumulative distribution function. If \(\sigma=0\), the rounded mean is used.
 
-**Performance measures**
-Service level = fulfilled demand / total demand × 100, plus stockout days, expired units, order count, average inventory, and total cost.
+**Discrete Uniform distribution**
+
+For integer bounds \(a\) and \(b\), inclusive:
+
+\[
+X\sim U_{\mathbb Z}(a,b),\qquad
+P(X=k)=\frac{1}{b-a+1},\quad k=a,\ldots,b
+\]
+
+**Custom discrete distribution**
+
+For entered values \(x_1,\ldots,x_m\) and non-negative weights \(w_i\):
+
+\[
+p_i=\frac{w_i}{\sum_{j=1}^{m}w_j},\qquad
+P(X=x_i)=p_i
+\]
+
+A value is sampled according to these normalized probabilities. Demand and lead time are both non-negative integers.
+
+### 2. Inventory state equations
+
+Let \(I_t\) be on-hand stock after demand fulfillment and let \(O_t\) be outstanding orders due in the future.
+
+\[
+\text{Inventory position}_t=I_t+O_t
+\]
+
+At the start of day \(t\), due orders are received and added to on-hand stock. Demand \(D_t\) is then fulfilled as much as possible:
+
+\[
+F_t=\min(I_t^{\text{available}},D_t)
+\]
+\[
+S_t=D_t-F_t
+\]
+\[
+I_t^{\text{after demand}}=I_t^{\text{available}}-F_t
+\]
+
+where \(F_t\) is fulfilled demand and \(S_t\) is unmet (lost) demand. Inventory batches are consumed FIFO (oldest batch first).
+
+### 3. Periodic-review order-up-to policy
+
+Inventory is reviewed every \(N\) days. At a review:
+
+\[
+IP_t=I_t+O_t
+\]
+\[
+Q_t=\max(0,M-IP_t)
+\]
+
+where \(M\) is the target inventory position and \(Q_t\) is the order quantity. The order is scheduled to arrive on day:
+
+\[
+t_{\text{arrival}}=t+L_t
+\]
+
+where \(L_t\) is the sampled supplier lead time. A zero-day lead time is received immediately. Orders due beyond the simulation horizon remain outside the observed on-hand stock.
+
+### 4. Shelf life and expiry
+
+When shelf life \(H>0\), each remaining batch age increases by one day at the end of the day. Any batch reaching age \(H\) expires:
+
+\[
+E_t=\sum_b q_{b,t}\,\mathbf 1(a_{b,t}\geq H)
+\]
+
+where \(q_{b,t}\) and \(a_{b,t}\) are the batch quantity and age, and \(\mathbf 1(\cdot)\) is the indicator function. Setting \(H=0\) disables expiry.
+
+### 5. Cost equations
+
+Daily holding and shortage costs:
+
+\[
+C_{h,t}=I_t^{\text{after demand}}\,c_h
+\qquad
+C_{s,t}=S_t\,c_s
+\]
+
+Daily expiry cost:
+
+\[
+C_{e,t}=E_t\,c_e
+\]
+
+Each positive order incurs ordering and delivery costs:
+
+\[
+C_o= n_o c_o,\qquad C_d=n_o c_d
+\]
+
+where \(n_o\) is the number of orders placed, \(c_o\) is ordering cost per order, and \(c_d\) is delivery cost per order. Total simulated cost is:
+
+\[
+C_{\text{total}}=
+n_o(c_o+c_d)+
+\sum_{t=1}^{T}(C_{h,t}+C_{s,t}+C_{e,t})
+\]
+
+### 6. Performance measures
+
+\[
+\text{Service level}=100\times
+\frac{\sum_{t=1}^{T}F_t}{\sum_{t=1}^{T}D_t}
+\]
+
+If total demand is zero, the simulator reports 100%. Other reported measures:
+
+\[
+\text{Unmet demand}=\sum_{t=1}^{T}S_t
+\]
+\[
+\text{Average ending inventory}=\frac{1}{T}\sum_{t=1}^{T}I_t^{\text{end}}
+\]
+\[
+\text{Stockout days}=\sum_{t=1}^{T}\mathbf 1(S_t>0)
+\]
+\[
+\text{Maximum inventory position}=\max_t(IP_t)
+\]
+
+### 7. Policy comparison and replication statistics
+
+For each candidate pair \((M,N)\), the model is run for \(R\) replications with seeds \(s,s+1,\ldots,s+R-1\). For replication cost \(C_r\):
+
+\[
+\bar C=\frac{1}{R}\sum_{r=1}^{R}C_r
+\]
+\[
+s_C=\sqrt{\frac{1}{R-1}\sum_{r=1}^{R}(C_r-\bar C)^2}
+\]
+
+The policy finder ranks candidates by average total cost; the service-level target is applied when selecting an eligible policy.
 """)
     st.subheader("Suggested experiments")
     st.markdown("""
-1. Compare Poisson and Normal demand using similar means; compare shortages and service levels.
-2. Compare Uniform and Triangular lead time with the same range.
-3. Increase demand variability while keeping its mean fixed.
-4. Increase lead-time variability and observe the effect on inventory cost and service level.
-5. Compare expiry disabled versus a short shelf life.
+1. Compare Normal, Uniform, and custom demand distributions.
+2. Increase demand or lead-time variability and observe service level and cost.
+3. Change target level M and review interval N.
+4. Compare expiry disabled versus a short shelf life.
 """)
-    st.info("Use a fixed seed to reproduce one run. Policy comparison uses multiple replications with different seeds.")
+    st.info("A fixed seed reproduces a run. Policy comparison uses repeated runs with consecutive seeds.")
