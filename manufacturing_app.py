@@ -292,23 +292,169 @@ with tab3:
         )
 
 with tab4:
-    st.subheader("Conceptual model")
-    st.markdown("""
-**System boundary:** one product visits four serial stations: Cutting → Drilling → Assembly → Inspection. Each station has one machine and a FIFO queue.
+    st.subheader("Model explanation and equations")
+    st.markdown(r"""
+### 1. Production system and random inputs
 
-**Random inputs**
-- Product inter-arrival intervals: configurable Normal, Uniform, or custom discrete distribution.
-- Processing durations: configurable Normal, Uniform, or custom discrete distribution.
-- Normal processing uses each station's own mean and a common coefficient of variation.
-- Machine time-to-failure and repair duration are exponentially distributed.
-- Final inspection independently rejects each completed product according to the configured defect probability.
+One product passes through four serial stations in this order:
 
-**Custom distributions:** enter a list of positive values and matching non-negative probabilities. Probabilities are normalized automatically; they do not need to add up to 1. Each simulation draw selects one of the values according to its normalized probability.
+\[
+\text{Cutting}\rightarrow\text{Drilling}\rightarrow
+\text{Assembly}\rightarrow\text{Inspection}
+\]
 
-**Events and state:** arrival, operation completion, breakdown, and repair. A failed operation restarts from the beginning after repair.
+Each station has one machine and a FIFO input queue. Let \(A_i\) denote the inter-arrival interval between products.
 
-**Performance measures:** good-product throughput, completion rate, mean flow time, machine utilization, downtime, failures, time-weighted average queue length, and estimated bottleneck.
+**Normal inter-arrival or processing time (positive-truncated Normal)**
 
-**Assumptions:** one machine per station; unlimited intermediate buffers; no preventive maintenance; unfinished work remains in WIP at the horizon.
+\[
+Y\sim\mathcal N(\mu,\sigma^2),\qquad X=Y\mid Y>0
+\]
+
+The simulator repeatedly samples from the Normal distribution until a positive value is obtained (up to 1,000 attempts). For processing at station \(i\):
+
+\[
+\mu_i=\text{configured station mean},\qquad
+\sigma_i=\mu_i\,CV
+\]
+
+where \(CV\) is the common coefficient of variation.
+
+**Uniform distribution**
+
+\[
+X\sim U(a,b),\qquad
+f_X(x)=\frac{1}{b-a},\quad a\leq x\leq b
+\]
+
+**Custom discrete distribution**
+
+For positive values \(x_1,\ldots,x_m\) and non-negative weights \(w_i\):
+
+\[
+p_i=\frac{w_i}{\sum_{j=1}^{m}w_j},\qquad
+P(X=x_i)=p_i
+\]
+
+The custom values and probabilities are shared by all stations when selected for processing times.
+
+### 2. Machine reliability model
+
+Time between failures and repair durations are Exponentially distributed:
+
+\[
+T_f\sim\operatorname{Exp}(\lambda_f),\qquad
+\lambda_f=\frac{1}{MTBF}
+\]
+\[
+T_r\sim\operatorname{Exp}(\lambda_r),\qquad
+\lambda_r=\frac{1}{\text{Mean repair time}}
+\]
+
+Their probability density and mean are:
+
+\[
+f(t)=\lambda e^{-\lambda t},\quad t\geq0,
+\qquad E[T]=\frac{1}{\lambda}
+\]
+
+A failure interrupts an active operation. The operation restarts from the beginning after repair; previously completed processing on that product is not retained. The event engine processes arrivals, completions, failures, and repairs in chronological order.
+
+### 3. Quality inspection
+
+After the Inspection station finishes, a product is scrapped with probability \(p_d\), otherwise it is counted as good output:
+
+\[
+P(\text{scrap})=p_d,\qquad
+P(\text{good})=1-p_d
+\]
+
+A separate random draw is made for each inspected product.
+
+### 4. Station performance equations
+
+For station \(i\), over simulation horizon \(H\):
+
+**Machine utilization**
+
+\[
+U_i(\%)=100\times\frac{B_i}{H}
+\]
+
+where \(B_i\) is accumulated machine busy time. If a breakdown interrupts an operation, elapsed processing before failure is included in busy time.
+
+**Downtime**
+
+\[
+D_i=\min(H,\text{sum of repair durations recorded at station }i)
+\]
+
+**Time-weighted average queue length**
+
+Let \(Q_i(t)\) be the number waiting in station \(i\)'s FIFO queue (excluding the product in service). The reported average is:
+
+\[
+\bar Q_i=\frac{1}{H}\int_0^H Q_i(t)\,dt
+\]
+
+The simulator evaluates this exactly over event intervals as \(\sum_k Q_{i,k}(t_{k+1}-t_k)/H\).
+
+**Bottleneck estimate**
+
+\[
+i^*=\arg\max_i\bar Q_i
+\]
+
+The station with the largest time-weighted average queue is labelled the estimated bottleneck.
+
+### 5. System-level performance equations
+
+Let \(N_a\) be products that arrive by the horizon, \(N_g\) good products completed, and \(N_s\) products scrapped.
+
+**Completion rate**
+
+\[
+\text{Completion rate}(\%)=100\times\frac{N_g}{N_a}
+\]
+
+**Flow time for good product }j**
+
+\[
+F_j=t_{j,\text{good completion}}-t_{j,\text{arrival}}
+\]
+
+**Average flow time**
+
+\[
+\bar F=\frac{1}{N_g}\sum_{j=1}^{N_g}F_j
+\]
+
+**Throughput**
+
+\[
+\text{Throughput}=
+\frac{N_g}{H/60}\quad\text{products/hour}
+\]
+
+**Work-in-process at horizon**
+
+\[
+WIP(H)=\text{number of arrived products not yet completed or scrapped at }H
+\]
+
+Products still waiting or being processed when the horizon ends remain in WIP.
+
+### 6. Configuration/scenario comparison
+
+For each configuration and metric \(X\), the simulator runs \(R\) replications. Replication seeds are matched across configurations (the same seed is used for replication index \(r\)).
+
+\[
+\bar X=\frac{1}{R}\sum_{r=1}^{R}X_r
+\]
+\[
+s_X=\sqrt{\frac{1}{R-1}\sum_{r=1}^{R}(X_r-\bar X)^2}
+\]
+
+The comparison reports the replication mean and sample standard deviation for arrivals, good output, scrap, completion rate, flow time, throughput, and WIP.
 """)
-    st.info("Use a fixed seed to reproduce a run. Scenario comparison uses repeated runs with matched replication seeds.")
+    st.info("Use a fixed seed to reproduce a run. Configuration comparison uses repeated runs with matched replication seeds.")
