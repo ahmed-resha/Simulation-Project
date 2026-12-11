@@ -11,12 +11,23 @@ import pandas as pd
 @dataclass(frozen=True)
 class FactoryConfig:
     horizon: float = 480.0
+    arrival_distribution: str = "Normal"
     arrival_mean: float = 5.0
+    arrival_std: float = 1.0
+    arrival_min: float = 1.0
+    arrival_max: float = 9.0
+    arrival_custom_values: tuple[float, ...] = (2.0, 4.0, 6.0, 8.0)
+    arrival_custom_probabilities: tuple[float, ...] = (0.1, 0.4, 0.4, 0.1)
+    processing_distribution: str = "Normal"
+    processing_cv: float = 0.20
+    processing_min: float = 0.5
+    processing_max: float = 10.0
+    processing_custom_values: tuple[float, ...] = (1.0, 2.0, 4.0, 6.0, 8.0)
+    processing_custom_probabilities: tuple[float, ...] = (0.1, 0.2, 0.4, 0.2, 0.1)
     cutting_mean: float = 3.0
     drilling_mean: float = 4.0
     assembly_mean: float = 5.0
     inspection_mean: float = 2.0
-    processing_cv: float = 0.20
     mtbf: float = 240.0
     repair_mean: float = 20.0
     defect_probability: float = 0.04
@@ -26,27 +37,101 @@ class FactoryConfig:
 STATIONS = ("Cutting", "Drilling", "Assembly", "Inspection")
 
 
-def _positive_normal(rng: np.random.Generator, mean: float, cv: float) -> float:
-    if cv <= 0:
-        return max(0.01, mean)
-    return max(0.01, float(rng.normal(mean, mean * cv)))
+def _validate_custom(values: tuple[float, ...], probabilities: tuple[float, ...], label: str) -> None:
+    if len(values) == 0 or len(values) != len(probabilities):
+        raise ValueError(f"{label}: provide the same non-zero number of values and probabilities.")
+    if any(not np.isfinite(v) or v <= 0 for v in values):
+        raise ValueError(f"{label}: all custom values must be positive finite numbers.")
+    if any(not np.isfinite(p) or p < 0 for p in probabilities) or sum(probabilities) <= 0:
+        raise ValueError(f"{label}: probabilities must be non-negative and have a positive sum.")
+
+
+def sample_distribution(
+    rng: np.random.Generator,
+    distribution: str,
+    mean: float,
+    std: float,
+    minimum: float,
+    maximum: float,
+    custom_values: tuple[float, ...],
+    custom_probabilities: tuple[float, ...],
+    label: str,
+) -> float:
+    """Sample a positive duration from Normal, Uniform, or a user-defined discrete PMF."""
+    kind = distribution.strip().lower()
+    if kind == "normal":
+        if std < 0:
+            raise ValueError(f"{label}: standard deviation cannot be negative.")
+        if std == 0:
+            return max(0.01, float(mean))
+        # Rejection sampling gives a Normal distribution truncated at zero.
+        for _ in range(1000):
+            value = float(rng.normal(mean, std))
+            if value > 0:
+                return value
+        return max(0.01, float(mean))
+    if kind == "uniform":
+        if minimum <= 0 or maximum < minimum:
+            raise ValueError(f"{label}: Uniform minimum must be positive and maximum >= minimum.")
+        return float(rng.uniform(minimum, maximum))
+    if kind == "custom":
+        _validate_custom(custom_values, custom_probabilities, label)
+        probs = np.asarray(custom_probabilities, dtype=float)
+        probs /= probs.sum()
+        return float(rng.choice(np.asarray(custom_values, dtype=float), p=probs))
+    raise ValueError(f"{label}: choose Normal, Uniform, or Custom.")
+
+
+def distribution_profile(
+    distribution: str,
+    mean: float,
+    std: float,
+    minimum: float,
+    maximum: float,
+    custom_values: tuple[float, ...],
+    custom_probabilities: tuple[float, ...],
+    label: str,
+) -> pd.DataFrame:
+    """Return an exact discrete PMF for Custom or a representative density grid otherwise."""
+    kind = distribution.strip().lower()
+    if kind == "custom":
+        _validate_custom(custom_values, custom_probabilities, label)
+        probs = np.asarray(custom_probabilities, dtype=float)
+        probs /= probs.sum()
+        return pd.DataFrame({"Value": custom_values, "Probability": probs})
+    if kind == "uniform":
+        if minimum <= 0 or maximum < minimum:
+            raise ValueError(f"{label}: Uniform minimum must be positive and maximum >= minimum.")
+        return pd.DataFrame({"Value": [minimum, maximum], "Probability density": [1 / (maximum - minimum), 1 / (maximum - minimum)]})
+    if kind == "normal":
+        if std < 0:
+            raise ValueError(f"{label}: standard deviation cannot be negative.")
+        if std == 0:
+            return pd.DataFrame({"Value": [max(0.01, mean)], "Probability mass": [1.0]})
+        x = np.linspace(max(0.001, mean - 3 * std), mean + 3 * std, 100)
+        density = np.exp(-0.5 * ((x - mean) / std) ** 2) / (std * np.sqrt(2 * np.pi))
+        # The sampler truncates at zero; renormalize the displayed positive density.
+        normalization = max(1e-12, 1.0 - 0.5 * (1 + __import__("math").erf(-mean / (std * np.sqrt(2)))))
+        return pd.DataFrame({"Value": x, "Probability density": density / normalization})
+    raise ValueError(f"{label}: choose Normal, Uniform, or Custom.")
 
 
 def simulate_factory(cfg: FactoryConfig) -> tuple[pd.DataFrame, pd.DataFrame, dict[str, Any]]:
-    """Run a finite-horizon, event-driven, four-stage production line.
-
-    Arrivals are Poisson (exponential inter-arrival times); processing durations
-    are positive-normal and failure/repair intervals are exponential. Each station
-    has one machine and a FIFO queue. A failed operation restarts after repair.
-    Products failing final inspection are scrapped.
-    """
-    if cfg.horizon <= 0 or cfg.arrival_mean <= 0:
-        raise ValueError("Horizon and mean inter-arrival time must be positive.")
+    """Run a finite-horizon event-driven line with four FIFO stations."""
+    if cfg.horizon <= 0:
+        raise ValueError("Horizon must be positive.")
     means = [cfg.cutting_mean, cfg.drilling_mean, cfg.assembly_mean, cfg.inspection_mean]
     if any(x <= 0 for x in means) or cfg.mtbf <= 0 or cfg.repair_mean <= 0:
-        raise ValueError("Processing, MTBF, and repair means must be positive.")
-    if not 0 <= cfg.defect_probability <= 1 or cfg.processing_cv < 0:
-        raise ValueError("Defect probability must be 0–1 and processing CV non-negative.")
+        raise ValueError("Processing means, MTBF, and repair means must be positive.")
+    if not 0 <= cfg.defect_probability <= 1:
+        raise ValueError("Defect probability must be between 0 and 1.")
+    # Validate distribution parameters before starting the event loop.
+    sample_distribution(np.random.default_rng(1), cfg.arrival_distribution, cfg.arrival_mean,
+                        cfg.arrival_std, cfg.arrival_min, cfg.arrival_max,
+                        cfg.arrival_custom_values, cfg.arrival_custom_probabilities, "Arrival interval")
+    sample_distribution(np.random.default_rng(1), cfg.processing_distribution, means[0],
+                        means[0] * cfg.processing_cv, cfg.processing_min, cfg.processing_max,
+                        cfg.processing_custom_values, cfg.processing_custom_probabilities, "Processing time")
 
     rng = np.random.default_rng(cfg.seed)
     events: list[tuple[float, int, str, dict[str, Any]]] = []
@@ -59,19 +144,25 @@ def simulate_factory(cfg: FactoryConfig) -> tuple[pd.DataFrame, pd.DataFrame, di
 
     machines = [{"busy": False, "down": False, "queue": [], "busy_time": 0.0,
                  "down_time": 0.0, "last_start": None, "completed": 0, "failures": 0,
-                 "operation_id": 0}
-                for _ in STATIONS]
+                 "operation_id": 0} for _ in STATIONS]
     products: dict[int, dict[str, Any]] = {}
     timeline: list[dict[str, Any]] = []
-    product_id = 0
-    arrivals = completed = scrapped = 0
+    product_id = arrivals = completed = scrapped = 0
     total_flow = 0.0
     queue_area = np.zeros(len(STATIONS), dtype=float)
     last_event_time = 0.0
     last_queue_lengths = np.zeros(len(STATIONS), dtype=float)
 
+    def sample_arrival_interval() -> float:
+        return sample_distribution(rng, cfg.arrival_distribution, cfg.arrival_mean, cfg.arrival_std,
+                                   cfg.arrival_min, cfg.arrival_max, cfg.arrival_custom_values,
+                                   cfg.arrival_custom_probabilities, "Arrival interval")
+
     def process_duration(station: int) -> float:
-        return _positive_normal(rng, means[station], cfg.processing_cv)
+        mean = means[station]
+        return sample_distribution(rng, cfg.processing_distribution, mean, mean * cfg.processing_cv,
+                                   cfg.processing_min, cfg.processing_max, cfg.processing_custom_values,
+                                   cfg.processing_custom_probabilities, "Processing time")
 
     def start_machine(i: int, now: float) -> None:
         machine = machines[i]
@@ -87,13 +178,12 @@ def simulate_factory(cfg: FactoryConfig) -> tuple[pd.DataFrame, pd.DataFrame, di
         schedule(now + float(rng.exponential(cfg.mtbf)), "failure", {"station": i, "operation_id": op_id})
         timeline.append({"Time": now, "Event": "Started", "Station": STATIONS[i], "Product": pid})
 
-    schedule(float(rng.exponential(cfg.arrival_mean)), "arrival", {})
+    schedule(sample_arrival_interval(), "arrival", {})
     while events:
         now, _, kind, data = heapq.heappop(events)
         if now > cfg.horizon:
             break
-        elapsed = now - last_event_time
-        queue_area += last_queue_lengths * elapsed
+        queue_area += last_queue_lengths * (now - last_event_time)
         last_event_time = now
 
         if kind == "arrival":
@@ -104,7 +194,7 @@ def simulate_factory(cfg: FactoryConfig) -> tuple[pd.DataFrame, pd.DataFrame, di
             machines[0]["queue"].append(pid)
             timeline.append({"Time": now, "Event": "Arrived", "Station": "Input", "Product": pid})
             start_machine(0, now)
-            next_arrival = now + float(rng.exponential(cfg.arrival_mean))
+            next_arrival = now + sample_arrival_interval()
             if next_arrival <= cfg.horizon:
                 schedule(next_arrival, "arrival", {})
 
@@ -158,22 +248,14 @@ def simulate_factory(cfg: FactoryConfig) -> tuple[pd.DataFrame, pd.DataFrame, di
     station_rows = []
     for i, name in enumerate(STATIONS):
         m = machines[i]
-        station_rows.append({
-            "Station": name,
-            "Utilization (%)": min(100.0, m["busy_time"] / cfg.horizon * 100.0),
-            "Downtime (min)": min(cfg.horizon, m["down_time"]),
-            "Failures": m["failures"],
-            "Completed operations": m["completed"],
-            "Average queue length": queue_area[i] / cfg.horizon,
-        })
+        station_rows.append({"Station": name, "Utilization (%)": min(100.0, m["busy_time"] / cfg.horizon * 100.0),
+                             "Downtime (min)": min(cfg.horizon, m["down_time"]), "Failures": m["failures"],
+                             "Completed operations": m["completed"], "Average queue length": queue_area[i] / cfg.horizon})
     station_df = pd.DataFrame(station_rows)
-    avg_flow = total_flow / completed if completed else 0.0
     summary = {
-        "Products arrived": arrivals,
-        "Products completed": completed,
-        "Products scrapped": scrapped,
+        "Products arrived": arrivals, "Products completed": completed, "Products scrapped": scrapped,
         "Completion rate (%)": completed / arrivals * 100.0 if arrivals else 0.0,
-        "Average flow time (min)": avg_flow,
+        "Average flow time (min)": total_flow / completed if completed else 0.0,
         "WIP at horizon": len(products),
         "Throughput (products/hour)": completed / (cfg.horizon / 60.0),
         "Bottleneck station": str(station_df.sort_values("Average queue length", ascending=False).iloc[0]["Station"]),
@@ -186,7 +268,7 @@ def compare_factory_scenarios(base: FactoryConfig, scenarios: dict[str, FactoryC
         raise ValueError("At least one replication is required.")
     rows = []
     for name, cfg in scenarios.items():
-        metrics: list[dict[str, Any]] = []
+        metrics = []
         for rep in range(replications):
             run_cfg = FactoryConfig(**{**cfg.__dict__, "seed": base.seed + rep})
             _, _, result = simulate_factory(run_cfg)
