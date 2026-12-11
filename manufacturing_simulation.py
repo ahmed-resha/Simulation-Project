@@ -137,7 +137,7 @@ def simulate_factory(cfg: FactoryConfig) -> tuple[pd.DataFrame, pd.DataFrame, di
         raise ValueError("Processing means, MTBF, and repair means must be positive.")
     if cfg.defect_check_mode not in ("After each station", "Final inspection only"):
         raise ValueError("Choose After each station or Final inspection only for defect checks.")
-    if any(not 0 <= p <= 1 for p in cfg.station_defect_probabilities):
+    if any(not 0 <= p <= 1 for p in cfg.station_defect_probabilities) or not 0 <= cfg.defect_probability <= 1:
         raise ValueError("Each station defect probability must be between 0 and 1.")
     # Validate distribution parameters before starting the event loop.
     sample_distribution(np.random.default_rng(1), cfg.arrival_distribution, cfg.arrival_mean,
