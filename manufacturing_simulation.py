@@ -35,9 +35,9 @@ def _positive_normal(rng: np.random.Generator, mean: float, cv: float) -> float:
 def simulate_factory(cfg: FactoryConfig) -> tuple[pd.DataFrame, pd.DataFrame, dict[str, Any]]:
     """Run a finite-horizon, event-driven, four-stage production line.
 
-    Arrivals are Poisson (exponential inter-arrival times); processing and repair
-    durations are positive-normal and exponential respectively. Each station has
-    one machine, FIFO waiting, and independent exponential time-to-failure.
+    Arrivals are Poisson (exponential inter-arrival times); processing durations
+    are positive-normal and failure/repair intervals are exponential. Each station
+    has one machine and a FIFO queue. A failed operation restarts after repair.
     Products failing final inspection are scrapped.
     """
     if cfg.horizon <= 0 or cfg.arrival_mean <= 0:
@@ -58,7 +58,8 @@ def simulate_factory(cfg: FactoryConfig) -> tuple[pd.DataFrame, pd.DataFrame, di
         heapq.heappush(events, (t, seq, kind, data))
 
     machines = [{"busy": False, "down": False, "queue": [], "busy_time": 0.0,
-                 "down_time": 0.0, "last_start": None, "completed": 0, "failures": 0}
+                 "down_time": 0.0, "last_start": None, "completed": 0, "failures": 0,
+                 "operation_id": 0}
                 for _ in STATIONS]
     products: dict[int, dict[str, Any]] = {}
     timeline: list[dict[str, Any]] = []
@@ -80,8 +81,10 @@ def simulate_factory(cfg: FactoryConfig) -> tuple[pd.DataFrame, pd.DataFrame, di
         duration = process_duration(i)
         machine["busy"] = True
         machine["last_start"] = now
-        schedule(now + duration, "finish", {"station": i, "product": pid, "duration": duration})
-        schedule(now + float(rng.exponential(cfg.mtbf)), "failure", {"station": i})
+        machine["operation_id"] += 1
+        op_id = machine["operation_id"]
+        schedule(now + duration, "finish", {"station": i, "product": pid, "duration": duration, "operation_id": op_id})
+        schedule(now + float(rng.exponential(cfg.mtbf)), "failure", {"station": i, "operation_id": op_id})
         timeline.append({"Time": now, "Event": "Started", "Station": STATIONS[i], "Product": pid})
 
     schedule(float(rng.exponential(cfg.arrival_mean)), "arrival", {})
@@ -108,7 +111,7 @@ def simulate_factory(cfg: FactoryConfig) -> tuple[pd.DataFrame, pd.DataFrame, di
         elif kind == "finish":
             i, pid, duration = data["station"], data["product"], data["duration"]
             machine = machines[i]
-            if not machine["busy"]:
+            if not machine["busy"] or data["operation_id"] != machine["operation_id"]:
                 continue
             machine["busy"] = False
             machine["busy_time"] += duration
@@ -131,7 +134,7 @@ def simulate_factory(cfg: FactoryConfig) -> tuple[pd.DataFrame, pd.DataFrame, di
         elif kind == "failure":
             i = data["station"]
             machine = machines[i]
-            if machine["busy"] and not machine["down"]:
+            if machine["busy"] and not machine["down"] and data["operation_id"] == machine["operation_id"]:
                 machine["down"] = True
                 machine["busy"] = False
                 machine["failures"] += 1
@@ -139,7 +142,7 @@ def simulate_factory(cfg: FactoryConfig) -> tuple[pd.DataFrame, pd.DataFrame, di
                     machine["busy_time"] += max(0.0, now - machine["last_start"])
                 repair = float(rng.exponential(cfg.repair_mean))
                 schedule(now + repair, "repair", {"station": i, "repair": repair})
-                timeline.append({"Time": now, "Event": "Breakdown", "Station": STATIONS[i], "Product": data.get("product")})
+                timeline.append({"Time": now, "Event": "Breakdown", "Station": STATIONS[i], "Product": None})
 
         elif kind == "repair":
             i = data["station"]
@@ -151,7 +154,6 @@ def simulate_factory(cfg: FactoryConfig) -> tuple[pd.DataFrame, pd.DataFrame, di
 
         last_queue_lengths = np.array([len(m["queue"]) for m in machines], dtype=float)
 
-    # Account for the final interval up to the observation horizon.
     queue_area += last_queue_lengths * max(0.0, cfg.horizon - last_event_time)
     station_rows = []
     for i, name in enumerate(STATIONS):
@@ -180,6 +182,8 @@ def simulate_factory(cfg: FactoryConfig) -> tuple[pd.DataFrame, pd.DataFrame, di
 
 
 def compare_factory_scenarios(base: FactoryConfig, scenarios: dict[str, FactoryConfig], replications: int = 20) -> pd.DataFrame:
+    if replications < 1:
+        raise ValueError("At least one replication is required.")
     rows = []
     for name, cfg in scenarios.items():
         metrics: list[dict[str, Any]] = []
