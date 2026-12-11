@@ -103,11 +103,16 @@ with st.sidebar:
     station_custom_probabilities = []
     reliability_records = []
     machine_counts = []
+    machine_purchase_costs, working_cost_rates, repair_cost_rates = [], [], []
     st.header("Station-specific settings")
     mean_defaults = [3.0, 4.0, 5.0, 2.0]
     for i, station in enumerate(STATIONS):
         with st.expander(station, expanded=(i == 0)):
             machine_counts.append(st.number_input(f"{station} number of parallel machines", 1, 50, 1, 1, key=f"main_{station}_machines"))
+            st.markdown("**Cost settings**
+            machine_purchase_costs.append(st.number_input(f"{station} purchase cost per machine", 0.0, 10000000.0, [5000.0, 6000.0, 8000.0, 4000.0][i], 100.0, key=f"main_{station}_purchase_cost"))
+            working_cost_rates.append(st.number_input(f"{station} working cost per machine-hour", 0.0, 100000.0, [25.0, 30.0, 35.0, 20.0][i], 1.0, key=f"main_{station}_working_cost"))
+            repair_cost_rates.append(st.number_input(f"{station} repair cost per downtime-hour", 0.0, 100000.0, [40.0, 45.0, 50.0, 35.0][i], 1.0, key=f"main_{station}_repair_cost"))
             station_means.append(st.number_input(f"{station} mean processing time (min)", 0.1, 120.0, mean_defaults[i], 0.5, key=f"main_{station}_mean"))
             kind = st.selectbox(f"{station} processing distribution", ["Normal", "Uniform", "Custom"], key=f"main_{station}_dist")
             station_distributions.append(kind)
@@ -148,6 +153,9 @@ cfg = FactoryConfig(
     station_custom_values=tuple(station_custom_values), station_custom_probabilities=tuple(station_custom_probabilities),
     defect_check_mode=defect_check_mode,
     station_machine_counts=tuple(int(x) for x in machine_counts),
+    station_machine_purchase_costs=tuple(machine_purchase_costs),
+    station_working_cost_per_hour=tuple(working_cost_rates),
+    station_repair_cost_per_hour=tuple(repair_cost_rates),
     **reliability_quality_config_kwargs(reliability_records),
     seed=int(seed),
 )
@@ -195,8 +203,11 @@ with tab1:
         st.dataframe(pd.DataFrame({"Metric": list(summary.keys()), "Value": list(summary.values())}), hide_index=True, use_container_width=True)
     with right:
         st.dataframe(stations, hide_index=True, use_container_width=True)
+    st.subheader("Cost analysis")
+    st.metric("Total machine, working, and repair cost", f"{summary['Total operating and capital cost']:,.2f}")
+    st.dataframe(stations[["Station", "Machines", "Machine purchase cost", "Working cost", "Repair cost", "Total cost"]], hide_index=True, use_container_width=True)
     st.subheader("Optimal machine allocation")
-    st.write("Search for the smallest machine team that reaches a required average throughput. The search tests all allocations within the limits below using repeated simulations.")
+    st.write("Searches allocations and recommends the lowest-cost setup that reaches the required average throughput. Costs include machine purchases, machine working time, and repair downtime.")
     opt1, opt2, opt3 = st.columns(3)
     with opt1:
         target_throughput = st.number_input("Target throughput (products/hour)", 1.0, 10000.0, max(1.0, float(summary["Throughput (products/hour)"])), 1.0, key="factory_opt_target")
@@ -222,7 +233,8 @@ with tab1:
             st.success("Recommended allocation: " + ", ".join(
                 f"{stage}: {recommendation[stage + ' machines']}" for stage in STATIONS) +
                 f" — {int(recommendation['Total machines'])} machines; expected throughput "
-                f"{recommendation['Mean throughput (products/hour)']:.2f}/hour.")
+                f"{recommendation['Mean throughput (products/hour)']:.2f}/hour; estimated total cost "
+                f"{recommendation['Mean total cost']:,.2f}.")
         else:
             st.warning("No allocation within the selected search limits met the target. The table shows the tested alternatives.")
         st.dataframe(opt_results, hide_index=True, use_container_width=True)
@@ -305,10 +317,14 @@ with tab3:
                 p_values, p_probs = [], []
                 reliability_records = []
                 p_machine_counts = []
+                p_purchase_costs, p_working_costs, p_repair_costs = [], [], []
                 defaults_means = [defaults.cutting_mean, defaults.drilling_mean, defaults.assembly_mean, defaults.inspection_mean]
                 for i, station in enumerate(STATIONS):
                     with st.expander(station, expanded=(i == 0)):
                         p_machine_counts.append(st.number_input(f"{station} number of parallel machines", 1, 50, int(defaults.station_machine_counts[i]), 1, key=f"{prefix}_{station}_machines"))
+                        p_purchase_costs.append(st.number_input(f"{station} purchase cost per machine", 0.0, 10000000.0, float(defaults.station_machine_purchase_costs[i]), 100.0, key=f"{prefix}_{station}_purchase_cost"))
+                        p_working_costs.append(st.number_input(f"{station} working cost per machine-hour", 0.0, 100000.0, float(defaults.station_working_cost_per_hour[i]), 1.0, key=f"{prefix}_{station}_working_cost"))
+                        p_repair_costs.append(st.number_input(f"{station} repair cost per downtime-hour", 0.0, 100000.0, float(defaults.station_repair_cost_per_hour[i]), 1.0, key=f"{prefix}_{station}_repair_cost"))
                         p_means.append(st.number_input(f"{station} mean processing time", 0.1, 1000.0, float(defaults_means[i]), 0.5, key=f"{prefix}_{station}_mean"))
                         kinds = ["Normal", "Uniform", "Custom"]
                         default_kind = defaults.station_distributions[i]
@@ -346,6 +362,9 @@ with tab3:
                 station_uniform_min=tuple(p_mins), station_uniform_max=tuple(p_maxs),
                 station_custom_values=tuple(p_values), station_custom_probabilities=tuple(p_probs),
                 defect_check_mode=p_check_mode, station_machine_counts=tuple(int(x) for x in p_machine_counts),
+                station_machine_purchase_costs=tuple(p_purchase_costs),
+                station_working_cost_per_hour=tuple(p_working_costs),
+                station_repair_cost_per_hour=tuple(p_repair_costs),
                 **reliability_quality_config_kwargs(reliability_records), seed=int(p_seed),
             )
 
@@ -500,7 +519,17 @@ The station with the largest time-weighted average queue is labelled the estimat
 
 The optimizer enumerates integer allocations $(m_1,m_2,m_3,m_4)$ within the selected per-stage and total-machine limits. Each candidate is simulated over multiple replications using matched seeds. It recommends the allocation with the **fewest total machines** whose mean throughput meets the target. Ties are resolved by lower throughput standard deviation, then higher mean throughput. If no allocation meets the target, no feasible recommendation is reported and the tested results are shown.
 
-### 6. System-level performance equations
+### 6. Cost model
+
+For station $i$, let $m_i$ be its machine count, $c_i^M$ the purchase cost per machine, $c_i^W$ the working cost per busy machine-hour, $B_i$ total busy minutes, $c_i^R$ repair cost per downtime-hour, and $D_i$ total downtime minutes.
+
+$C_i^M=m_i c_i^M,\quad C_i^W=\frac{B_i}{60}c_i^W,\quad C_i^R=\frac{D_i}{60}c_i^R$
+
+$C_{total}=\sum_i(C_i^M+C_i^W+C_i^R)$
+
+Machine purchase cost is a one-time capital cost per selected machine. Working and repair costs are accumulated over the simulated shift; working cost is charged on busy time and repair cost on downtime.
+
+### 7. System-level performance equations
 
 Let $N_a$ be products that arrive by the horizon, $N_g$ good products completed, and $N_s$ products scrapped.
 
@@ -537,7 +566,7 @@ $$
 
 Products still waiting or being processed when the horizon ends remain in WIP.
 
-### 7. Configuration/scenario comparison
+### 8. Configuration/scenario comparison
 
 For each configuration and metric $X$, the simulator runs $R$ replications. Replication seeds are matched across configurations (the same seed is used for replication index $r$).
 
