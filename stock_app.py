@@ -96,7 +96,7 @@ cfg = Config(
     shelf_life_days=int(shelf), seed=int(seed),
 )
 
-tab1, tab2, tab3, tab4 = st.tabs(["Simulation", "Optimal variables finder", "Policy comparison", "Model explanation"])
+tab1, tab2, tab3, tab4 = st.tabs(["Simulation & results", "Input distributions", "Configuration comparison", "Model explanation"])
 
 with tab1:
     df, summary = simulate(cfg)
@@ -118,21 +118,6 @@ with tab1:
     inv_fig.add_hline(y=cfg.target_level, line_dash="dash", annotation_text="Target M")
     inv_fig.update_layout(title="Inventory level over time", xaxis_title="Day", yaxis_title="Units", hovermode="x unified")
     st.plotly_chart(inv_fig, use_container_width=True)
-
-    st.subheader("Input distribution validation")
-    st.caption("These plots show theoretical probability mass only, calculated using the selected distribution and the simulator's integer rounding and zero-clipping rules.")
-
-    demand_profile = distribution_profile(demand_dist, cfg.demand_mean, cfg.demand_std, cfg.demand_min, cfg.demand_max, cfg.demand_custom_values, cfg.demand_custom_probabilities)
-    demand_fig = go.Figure()
-    demand_fig.add_bar(x=demand_profile["Value"], y=demand_profile["Theoretical probability"], name="Theoretical probability")
-    demand_fig.update_layout(title=f"Daily demand — {demand_dist}", xaxis_title="Demand (units)", yaxis_title="Probability", bargap=0.15)
-    st.plotly_chart(demand_fig, use_container_width=True)
-
-    lead_profile = distribution_profile(lead_dist, cfg.lead_time_mean, cfg.lead_time_std, cfg.lead_time_min, cfg.lead_time_max, cfg.lead_time_custom_values, cfg.lead_time_custom_probabilities)
-    lead_fig = go.Figure()
-    lead_fig.add_bar(x=lead_profile["Value"], y=lead_profile["Theoretical probability"], name="Theoretical probability")
-    lead_fig.update_layout(title=f"Supplier lead time — {lead_dist}", xaxis_title="Lead time (days)", yaxis_title="Probability", bargap=0.15)
-    st.plotly_chart(lead_fig, use_container_width=True)
 
     left, right = st.columns(2)
     with left:
@@ -156,9 +141,11 @@ with tab1:
     st.download_button("Download daily simulation results (CSV)", df.to_csv(index=False).encode("utf-8"),
                        file_name="smartstock_daily_results.csv", mime="text/csv")
 
-with tab2:
+
     st.subheader("Optimal variables finder")
     st.write("The current settings in the sidebar are treated as fixed system inputs. The finder changes only M and N, then selects the lowest-cost combination that satisfies the service-level requirement.")
+
+
     st.markdown("**Fixed inputs used in the search**")
     fixed_inputs = {
         "Initial inventory": cfg.initial_stock,
@@ -212,8 +199,24 @@ with tab2:
         st.download_button("Download optimization results (CSV)", comparison.to_csv(index=False).encode("utf-8"),
                            file_name="smartstock_optimization_results.csv", mime="text/csv")
 
+with tab2:
+        st.subheader("Input distribution validation")
+        st.caption("These plots show theoretical probability mass only, calculated using the selected distribution and the simulator's integer rounding and zero-clipping rules.")
+    
+        demand_profile = distribution_profile(demand_dist, cfg.demand_mean, cfg.demand_std, cfg.demand_min, cfg.demand_max, cfg.demand_custom_values, cfg.demand_custom_probabilities)
+        demand_fig = go.Figure()
+        demand_fig.add_bar(x=demand_profile["Value"], y=demand_profile["Theoretical probability"], name="Theoretical probability")
+        demand_fig.update_layout(title=f"Daily demand — {demand_dist}", xaxis_title="Demand (units)", yaxis_title="Probability", bargap=0.15)
+        st.plotly_chart(demand_fig, use_container_width=True)
+    
+        lead_profile = distribution_profile(lead_dist, cfg.lead_time_mean, cfg.lead_time_std, cfg.lead_time_min, cfg.lead_time_max, cfg.lead_time_custom_values, cfg.lead_time_custom_probabilities)
+        lead_fig = go.Figure()
+        lead_fig.add_bar(x=lead_profile["Value"], y=lead_profile["Theoretical probability"], name="Theoretical probability")
+        lead_fig.update_layout(title=f"Supplier lead time — {lead_dist}", xaxis_title="Lead time (days)", yaxis_title="Probability", bargap=0.15)
+        st.plotly_chart(lead_fig, use_container_width=True)
+
 with tab3:
-    st.subheader("Policy comparison")
+    st.subheader("Configuration comparison")
     st.write("Define two complete policies independently. Each policy includes its initial inventory, M, N, demand model, supplier lead-time model, cost structure, and shelf life. Both policies use matching replication seeds to make the comparison fair.")
 
     def policy_editor(label, prefix, defaults):
