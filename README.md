@@ -2,13 +2,13 @@
 
 This repository contains two simulation course applications built with Python and Streamlit.
 
-## 1. FactoryFlow — Smart Manufacturing Production Line
+## 1. SmartFactory — Smart Manufacturing Production Line
 
 A discrete-event simulation of a four-stage manufacturing line:
 
 **Cutting → Drilling → Assembly → Inspection**
 
-### Run FactoryFlow
+### Run SmartFactory
 ```bash
 pip install -r requirements.txt
 streamlit run manufacturing_app.py
