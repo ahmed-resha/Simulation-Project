@@ -93,8 +93,11 @@ class ManufacturingSimulationTests(unittest.TestCase):
         self.assertEqual(stations.loc[0, "Machine purchase cost"], 200)
         self.assertGreaterEqual(summary["Total operating and capital cost"], 1000)
         self.assertAlmostEqual(summary["Total operating and capital cost"], stations["Total cost"].sum())
+        self.assertAlmostEqual(summary["Machine purchase cost"], 1100.0)
+        self.assertGreaterEqual(summary["Working cost"], 0.0)
+        self.assertEqual(summary["Repair cost"], 0.0)
 
-    def test_machine_optimizer_finds_smallest_feasible_allocation(self):
+    def test_machine_optimizer_finds_lowest_cost_feasible_allocation(self):
         from manufacturing_simulation import find_optimal_machine_counts
         base = FactoryConfig(horizon=60, seed=5, station_mtbf=(100000.0,) * 4)
         results, recommendation = find_optimal_machine_counts(
@@ -105,10 +108,6 @@ class ManufacturingSimulationTests(unittest.TestCase):
         self.assertTrue(recommendation["Target met"])
         self.assertIn("Mean total cost", results.columns)
         self.assertEqual(recommendation["Mean total cost"], results.loc[results["Target met"], "Mean total cost"].min())
-        self.assertEqual(
-            recommendation["Total machines"],
-            results.loc[results["Target met"], "Total machines"].min(),
-        )
 
     def test_custom_distribution_is_sampled_according_to_pmf(self):
         rng = np.random.default_rng(123)
