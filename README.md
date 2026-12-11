@@ -21,7 +21,7 @@ streamlit run manufacturing_app.py
 - Each station has its own processing mean, distribution type, and parameters (Normal mean and standard deviation, Uniform bounds, or Custom values and probabilities). Normal samples at or below zero are rejected.
 - Distribution profile charts and probability tables for both random inputs.
 - Independent per-station MTBF and repair-duration distributions: positive-truncated Normal, Uniform, or custom discrete values with configurable parameters (Exponential is not available).
-- Independent per-station quality models: Fixed, bounded Normal, Uniform, or custom discrete defect-probability distributions (0–100%), with either final-inspection-only checks or checks after every station.
+- Independent per-station quality models: Fixed, bounded Normal, Uniform, or custom discrete defect-probability distributions (0–100%), with defect checks performed only at final inspection.
 - Machine utilization, downtime, failures, average queue lengths, throughput, flow time, WIP, and bottleneck estimates.
 - Per-stage machine purchase cost, working cost per busy machine-hour, and repair cost per downtime-hour, with station-level and total cost breakdowns.
 - Event-log and station-statistics CSV exports.
@@ -43,7 +43,7 @@ streamlit run manufacturing_app.py
 - No preventive maintenance or shift calendars. Work unfinished at the horizon remains in work-in-process.
 
 ### Configuration comparison
-Open the **Configuration comparison** tab to define Configuration A and Configuration B independently. Each setup includes the shift horizon, arrival distribution, each station's processing distribution and parameters, per-station MTBF, repair-duration, and defect-probability distributions and parameters, plus defect-check timing and machine purchase, working, and repair cost rates. Run multiple replications to compare average performance and standard deviations with matched random seeds.
+Open the **Configuration comparison** tab to define Configuration A and Configuration B independently. Each setup includes the shift horizon, arrival distribution, each station's processing distribution and parameters, per-station MTBF, repair-duration, and defect-probability distributions and parameters, plus machine purchase, working, and repair cost rates. Run multiple replications to compare average performance and standard deviations with matched random seeds.
 
 ### Suggested experiments
 1. Compare Normal, Uniform, and custom inter-arrival times while keeping other parameters fixed.
