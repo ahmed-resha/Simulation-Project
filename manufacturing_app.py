@@ -209,28 +209,6 @@ with tab3:
                         st.error(f"{label}: custom arrival entries must be numeric.")
                         st.stop()
 
-                st.markdown("**Processing-time distribution**")
-                processing_options = ["Normal", "Uniform", "Custom"]
-                p_processing_dist = st.selectbox("Processing distribution", processing_options, index=processing_options.index(defaults.processing_distribution), key=f"{prefix}_processing_dist")
-                p_processing_values, p_processing_probs = defaults.processing_custom_values, defaults.processing_custom_probabilities
-                if p_processing_dist == "Normal":
-                    p_cv = st.slider("Processing-time coefficient of variation", 0.0, 1.5, float(defaults.processing_cv), 0.05, key=f"{prefix}_processing_cv")
-                    p_processing_min, p_processing_max = defaults.processing_min, defaults.processing_max
-                elif p_processing_dist == "Uniform":
-                    p_processing_min = st.number_input("Minimum processing time", 0.1, 1000.0, float(defaults.processing_min), 0.5, key=f"{prefix}_processing_min")
-                    p_processing_max = st.number_input("Maximum processing time", float(p_processing_min), 2000.0, max(float(p_processing_min), float(defaults.processing_max)), 0.5, key=f"{prefix}_processing_max")
-                    p_cv = defaults.processing_cv
-                else:
-                    p_cv = defaults.processing_cv
-                    p_processing_min, p_processing_max = defaults.processing_min, defaults.processing_max
-                    pv = st.text_input("Custom processing values", ", ".join(map(str, defaults.processing_custom_values)), key=f"{prefix}_processing_values")
-                    pp = st.text_input("Custom processing probabilities", ", ".join(map(str, defaults.processing_custom_probabilities)), key=f"{prefix}_processing_probs")
-                    try:
-                        p_processing_values = tuple(float(x.strip()) for x in pv.split(",") if x.strip())
-                        p_processing_probs = tuple(float(x.strip()) for x in pp.split(",") if x.strip())
-                    except ValueError:
-                        st.error(f"{label}: custom processing entries must be numeric.")
-                        st.stop()
 
             with right:
                 st.markdown("**Independent station settings**")
@@ -374,11 +352,11 @@ p_i=\frac{w_i}{\sum_{j=1}^{m}w_j},\qquad
 P(X=x_i)=p_i
 \]
 
-The custom values and probabilities are shared by all stations when selected for processing times.
+Each station has its own independent distribution type and parameters: Normal CV, Uniform bounds, or Custom values and probabilities.
 
 ### 2. Machine reliability model
 
-Time between failures and repair durations are Exponentially distributed:
+Each station has its own MTBF and mean repair duration. Time between failures and repair durations are Exponentially distributed:
 
 \[
 T_f\sim\operatorname{Exp}(\lambda_f),\qquad
@@ -400,7 +378,7 @@ A failure interrupts an active operation. The operation restarts from the beginn
 
 ### 3. Quality inspection
 
-After the Inspection station finishes, a product is scrapped with probability \(p_d\), otherwise it is counted as good output:
+Defect checks can run after every station (scrapping defective products immediately) or only once after the Inspection station. At each checked station, a product is scrapped with that station’s configured defect probability. The probability of a good pass is \(p_d\), otherwise it is counted as good output:
 
 \[
 P(\text{scrap})=p_d,\qquad
