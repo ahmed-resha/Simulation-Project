@@ -32,7 +32,7 @@ class FactoryConfig:
     repair_mean: float = 20.0
     defect_probability: float = 0.04
     station_distributions: tuple[str, ...] = ("Normal",) * 4
-    station_cvs: tuple[float, ...] = (0.20,) * 4
+    station_stds: tuple[float, ...] = (0.6, 0.8, 1.0, 0.4)
     station_uniform_min: tuple[float, ...] = (0.5,) * 4
     station_uniform_max: tuple[float, ...] = (10.0,) * 4
     station_custom_values: tuple[tuple[float, ...], ...] = ((1.0, 2.0, 4.0, 6.0, 8.0),) * 4
@@ -131,7 +131,7 @@ def simulate_factory(cfg: FactoryConfig) -> tuple[pd.DataFrame, pd.DataFrame, di
     if cfg.horizon <= 0:
         raise ValueError("Horizon must be positive.")
     means = [cfg.cutting_mean, cfg.drilling_mean, cfg.assembly_mean, cfg.inspection_mean]
-    if len(cfg.station_distributions) != 4 or len(cfg.station_cvs) != 4 or len(cfg.station_uniform_min) != 4 or len(cfg.station_uniform_max) != 4 or len(cfg.station_custom_values) != 4 or len(cfg.station_custom_probabilities) != 4 or len(cfg.station_mtbf) != 4 or len(cfg.station_repair_mean) != 4 or len(cfg.station_defect_probabilities) != 4:
+    if len(cfg.station_distributions) != 4 or len(cfg.station_stds) != 4 or len(cfg.station_uniform_min) != 4 or len(cfg.station_uniform_max) != 4 or len(cfg.station_custom_values) != 4 or len(cfg.station_custom_probabilities) != 4 or len(cfg.station_mtbf) != 4 or len(cfg.station_repair_mean) != 4 or len(cfg.station_defect_probabilities) != 4:
         raise ValueError("Provide independent settings for all four stations.")
     if any(x <= 0 for x in means) or any(x <= 0 for x in cfg.station_mtbf) or any(x <= 0 for x in cfg.station_repair_mean):
         raise ValueError("Processing means, MTBF, and repair means must be positive.")
@@ -145,7 +145,7 @@ def simulate_factory(cfg: FactoryConfig) -> tuple[pd.DataFrame, pd.DataFrame, di
                         cfg.arrival_custom_values, cfg.arrival_custom_probabilities, "Arrival interval")
     for i, station in enumerate(STATIONS):
         sample_distribution(np.random.default_rng(1), cfg.station_distributions[i], means[i],
-                            means[i] * cfg.station_cvs[i], cfg.station_uniform_min[i], cfg.station_uniform_max[i],
+                            cfg.station_stds[i], cfg.station_uniform_min[i], cfg.station_uniform_max[i],
                             cfg.station_custom_values[i], cfg.station_custom_probabilities[i], f"{station} processing time")
 
     rng = np.random.default_rng(cfg.seed)
@@ -175,7 +175,7 @@ def simulate_factory(cfg: FactoryConfig) -> tuple[pd.DataFrame, pd.DataFrame, di
 
     def process_duration(station: int) -> float:
         mean = means[station]
-        return sample_distribution(rng, cfg.station_distributions[station], mean, mean * cfg.station_cvs[station],
+        return sample_distribution(rng, cfg.station_distributions[station], mean, cfg.station_stds[station],
                                    cfg.station_uniform_min[station], cfg.station_uniform_max[station],
                                    cfg.station_custom_values[station], cfg.station_custom_probabilities[station],
                                    f"{STATIONS[station]} processing time")
@@ -326,7 +326,7 @@ def compare_factory_configurations(configurations: dict[str, FactoryConfig], rep
         "processing_cv", "processing_min", "processing_max",
         "processing_custom_values", "processing_custom_probabilities",
         "cutting_mean", "drilling_mean", "assembly_mean", "inspection_mean",
-        "mtbf", "repair_mean", "defect_probability", "station_distributions", "station_cvs",
+        "mtbf", "repair_mean", "defect_probability", "station_distributions", "station_stds",
         "station_uniform_min", "station_uniform_max", "station_custom_values",
         "station_custom_probabilities", "station_mtbf", "station_repair_mean",
         "defect_check_mode", "station_defect_probabilities",
