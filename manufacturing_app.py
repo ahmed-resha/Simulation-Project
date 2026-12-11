@@ -317,43 +317,43 @@ with tab4:
 
 One product passes through four serial stations in this order:
 
-$
+$$
 \text{Cutting}\rightarrow\text{Drilling}\rightarrow
 \text{Assembly}\rightarrow\text{Inspection}
-$
+$$
 
 Each station has one machine and a FIFO input queue. Let $A_i$ denote the inter-arrival interval between products.
 
 **Normal inter-arrival or processing time (positive-truncated Normal)**
 
-$
+$$
 Y\sim\mathcal N(\mu,\sigma^2),\qquad X=Y\mid Y>0
-$
+$$
 
 The simulator repeatedly samples from the Normal distribution until a positive value is obtained (up to 1,000 attempts). For processing at station $i$:
 
-$
+$$
 \mu_i=\text{configured station mean},\qquad
 \sigma_i=\mu_i\,CV_i
-$
+$$
 
 where each station has its own coefficient of variation, $CV_i$.
 
 **Uniform distribution**
 
-$
+$$
 X\sim U(a,b),\qquad
 f_X(x)=\frac{1}{b-a},\quad a\leq x\leq b
-$
+$$
 
 **Custom discrete distribution**
 
 For positive values $x_1,\ldots,x_m$ and non-negative weights $w_i$:
 
-$
+$$
 p_i=\frac{w_i}{\sum_{j=1}^{m}w_j},\qquad
 P(X=x_i)=p_i
-$
+$$
 
 Each station has its own independent distribution type and parameters: Normal CV, Uniform bounds, or Custom values and probabilities.
 
@@ -361,21 +361,21 @@ Each station has its own independent distribution type and parameters: Normal CV
 
 Each station has its own MTBF and mean repair duration. Time between failures and repair durations are Exponentially distributed:
 
-$
+$$
 T_f\sim\operatorname{Exp}(\lambda_f),\qquad
 \lambda_{f,i}=\frac{1}{MTBF_i}
-$
-$
+$$
+$$
 T_r\sim\operatorname{Exp}(\lambda_r),\qquad
 \lambda_{r,i}=\frac{1}{\text{Mean repair time}_i}
-$
+$$
 
 Their probability density and mean are:
 
-$
+$$
 f(t)=\lambda e^{-\lambda t},\quad t\geq0,
 \qquad E[T]=\frac{1}{\lambda}
-$
+$$
 
 A failure interrupts an active operation. The operation restarts from the beginning after repair; previously completed processing on that product is not retained. The event engine processes arrivals, completions, failures, and repairs in chronological order.
 
@@ -383,10 +383,10 @@ A failure interrupts an active operation. The operation restarts from the beginn
 
 Defect checks can run after every station (scrapping defective products immediately) or only once after the Inspection station. At each checked station, a product is scrapped with that station’s configured defect probability. The probability of a good pass is $p_d$, otherwise it is counted as good output:
 
-$
+$$
 P(\text{scrap at }i)=p_{d,i},\qquad
 P(\text{pass at }i)=1-p_{d,i}
-$
+$$
 
 A separate random draw is made for each inspected product.
 
@@ -396,33 +396,33 @@ For station $i$, over simulation horizon $H$:
 
 **Machine utilization**
 
-$
+$$
 U_i(\%)=100\times\frac{B_i}{H}
-$
+$$
 
 where $B_i$ is accumulated machine busy time. If a breakdown interrupts an operation, elapsed processing before failure is included in busy time.
 
 **Downtime**
 
-$
+$$
 D_i=\min(H,\text{sum of repair durations recorded at station }i)
-$
+$$
 
 **Time-weighted average queue length**
 
 Let $Q_i(t)$ be the number waiting in station $i$'s FIFO queue (excluding the product in service). The reported average is:
 
-$
+$$
 \bar Q_i=\frac{1}{H}\int_0^H Q_i(t)\,dt
-$
+$$
 
 The simulator evaluates this exactly over event intervals as $\sum_k Q_{i,k}(t_{k+1}-t_k)/H$.
 
 **Bottleneck estimate**
 
-$
+$$
 i^*=\arg\max_i\bar Q_i
-$
+$$
 
 The station with the largest time-weighted average queue is labelled the estimated bottleneck.
 
@@ -432,34 +432,34 @@ Let $N_a$ be products that arrive by the horizon, $N_g$ good products completed,
 
 **Completion rate**
 
-$
+$$
 \text{Completion rate}(\%)=100\times\frac{N_g}{N_a}
-$
+$$
 
 **Flow time for good product j**
 
-$
+$$
 F_j=t_{j,\text{good completion}}-t_{j,\text{arrival}}
-$
+$$
 
 **Average flow time**
 
-$
+$$
 \bar F=\frac{1}{N_g}\sum_{j=1}^{N_g}F_j
-$
+$$
 
 **Throughput**
 
-$
+$$
 \text{Throughput}=
 \frac{N_g}{H/60}\quad\text{products/hour}
-$
+$$
 
 **Work-in-process at horizon**
 
-$
+$$
 WIP(H)=\text{number of arrived products not yet completed or scrapped at }H
-$
+$$
 
 Products still waiting or being processed when the horizon ends remain in WIP.
 
@@ -467,12 +467,12 @@ Products still waiting or being processed when the horizon ends remain in WIP.
 
 For each configuration and metric $X$, the simulator runs $R$ replications. Replication seeds are matched across configurations (the same seed is used for replication index $r$).
 
-$
+$$
 \bar X=\frac{1}{R}\sum_{r=1}^{R}X_r
-$
-$
+$$
+$$
 s_X=\sqrt{\frac{1}{R-1}\sum_{r=1}^{R}(X_r-\bar X)^2}
-$
+$$
 
 The comparison reports the replication mean and sample standard deviation for arrivals, good output, scrap, completion rate, flow time, throughput, and WIP.
 """)
