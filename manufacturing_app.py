@@ -5,7 +5,7 @@ import plotly.graph_objects as go
 
 from manufacturing_simulation import (
     FactoryConfig, STATIONS, compare_factory_scenarios, compare_factory_configurations,
-    distribution_profile, simulate_factory,
+    distribution_profile, simulate_factory, find_optimal_machine_counts,
 )
 
 st.set_page_config(page_title="SmartFactory | Production Line Simulator", page_icon="", layout="wide")
@@ -16,7 +16,7 @@ st.markdown("Model a four-stage factory, investigate machine breakdowns, identif
 def reliability_quality_editor(station, prefix, defaults, i):
     out = {}
     specs = [
-        ("mtbf", "MTBF", defaults.station_mtbf[i], defaults.station_mtbf_distributions[i], defaults.station_mtbf_stds[i], defaults.station_mtbf_uniform_min[i], defaults.station_mtbf_uniform_max[i], defaults.station_mtbf_custom_values[i], defaults.station_mtbf_custom_probabilities[i], ["Exponential", "Normal", "Uniform", "Custom"], False),
+        ("mtbf", "MTBF", defaults.station_mtbf[i], defaults.station_mtbf_distributions[i], defaults.station_mtbf_stds[i], defaults.station_mtbf_uniform_min[i], defaults.station_mtbf_uniform_max[i], defaults.station_mtbf_custom_values[i], defaults.station_mtbf_custom_probabilities[i], ["Normal", "Uniform", "Custom"], False),
         ("repair", "Repair duration", defaults.station_repair_mean[i], defaults.station_repair_distributions[i], defaults.station_repair_stds[i], defaults.station_repair_uniform_min[i], defaults.station_repair_uniform_max[i], defaults.station_repair_custom_values[i], defaults.station_repair_custom_probabilities[i], ["Exponential", "Normal", "Uniform", "Custom"], False),
         ("defect", "Defect probability", defaults.station_defect_probabilities[i], defaults.station_defect_distributions[i], defaults.station_defect_stds[i], defaults.station_defect_uniform_min[i], defaults.station_defect_uniform_max[i], defaults.station_defect_custom_values[i], defaults.station_defect_custom_probabilities[i], ["Fixed", "Normal", "Uniform", "Custom"], True),
     ]
@@ -25,7 +25,7 @@ def reliability_quality_editor(station, prefix, defaults, i):
         kind = st.selectbox(station + " " + label + " distribution", options, index=options.index(default), key=prefix + "_" + station + "_" + key + "_kind")
         out[key + "_distribution"] = kind
         scale = 100.0 if probability else 1.0
-        if kind in ("Exponential", "Fixed"):
+        if kind == "Fixed":
             v = st.number_input(station + " " + ("fixed probability (%)" if probability else "mean (min)"), 0.0 if probability else 0.001, 100.0 if probability else 10000.0, float(mean * scale), 0.5, key=prefix + "_" + station + "_" + key + "_mean")
             out[key + "_mean"] = v / scale
         elif kind == "Normal":
@@ -102,10 +102,12 @@ with st.sidebar:
     station_custom_values = []
     station_custom_probabilities = []
     reliability_records = []
+    machine_counts = []
     st.header("Station-specific settings")
     mean_defaults = [3.0, 4.0, 5.0, 2.0]
     for i, station in enumerate(STATIONS):
         with st.expander(station, expanded=(i == 0)):
+            machine_counts.append(st.number_input(f"{station} number of parallel machines", 1, 50, 1, 1, key=f"main_{station}_machines"))
             station_means.append(st.number_input(f"{station} mean processing time (min)", 0.1, 120.0, mean_defaults[i], 0.5, key=f"main_{station}_mean"))
             kind = st.selectbox(f"{station} processing distribution", ["Normal", "Uniform", "Custom"], key=f"main_{station}_dist")
             station_distributions.append(kind)
@@ -145,6 +147,7 @@ cfg = FactoryConfig(
     station_uniform_min=tuple(station_uniform_min), station_uniform_max=tuple(station_uniform_max),
     station_custom_values=tuple(station_custom_values), station_custom_probabilities=tuple(station_custom_probabilities),
     defect_check_mode=defect_check_mode,
+    station_machine_counts=tuple(int(x) for x in machine_counts),
     **reliability_quality_config_kwargs(reliability_records),
     seed=int(seed),
 )
@@ -192,6 +195,40 @@ with tab1:
         st.dataframe(pd.DataFrame({"Metric": list(summary.keys()), "Value": list(summary.values())}), hide_index=True, use_container_width=True)
     with right:
         st.dataframe(stations, hide_index=True, use_container_width=True)
+    st.subheader("Optimal machine allocation")
+    st.write("Search for the smallest machine team that reaches a required average throughput. The search tests all allocations within the limits below using repeated simulations.")
+    opt1, opt2, opt3 = st.columns(3)
+    with opt1:
+        target_throughput = st.number_input("Target throughput (products/hour)", 1.0, 10000.0, max(1.0, float(summary["Throughput (products/hour)"])), 1.0, key="factory_opt_target")
+    with opt2:
+        max_total_machines = st.number_input("Maximum total machines", 4, 24, 12, 1, key="factory_opt_total")
+    with opt3:
+        max_per_stage = st.number_input("Maximum machines per stage", 1, 8, 4, 1, key="factory_opt_stage")
+    opt_reps = st.slider("Optimizer replications per allocation", 1, 20, 3, 1, key="factory_opt_reps")
+    if st.button("Find optimal machine allocation", type="primary", key="factory_find_optimal"):
+        with st.spinner("Evaluating machine-count combinations..."):
+            try:
+                opt_results, recommendation = find_optimal_machine_counts(
+                    cfg, float(target_throughput), int(max_total_machines),
+                    int(max_per_stage), int(opt_reps))
+                st.session_state["factory_machine_optimizer_results"] = opt_results
+                st.session_state["factory_machine_optimizer_recommendation"] = recommendation
+            except ValueError as exc:
+                st.error(str(exc))
+    if "factory_machine_optimizer_results" in st.session_state:
+        opt_results = st.session_state["factory_machine_optimizer_results"]
+        recommendation = st.session_state["factory_machine_optimizer_recommendation"]
+        if recommendation:
+            st.success("Recommended allocation: " + ", ".join(
+                f"{stage}: {recommendation[stage + ' machines']}" for stage in STATIONS) +
+                f" — {int(recommendation['Total machines'])} machines; expected throughput "
+                f"{recommendation['Mean throughput (products/hour)']:.2f}/hour.")
+        else:
+            st.warning("No allocation within the selected search limits met the target. The table shows the tested alternatives.")
+        st.dataframe(opt_results, hide_index=True, use_container_width=True)
+        st.download_button("Download machine allocation search (CSV)",
+            opt_results.to_csv(index=False).encode("utf-8"), "factory_machine_allocation_search.csv", "text/csv")
+
     st.download_button("Download station statistics (CSV)", stations.to_csv(index=False).encode("utf-8"), "factory_station_statistics.csv", "text/csv")
     st.download_button("Download event log (CSV)", timeline.to_csv(index=False).encode("utf-8"), "factory_event_log.csv", "text/csv")
     with st.expander("Inspect event log"):
@@ -267,9 +304,11 @@ with tab3:
                 p_means, p_dists, p_stds, p_mins, p_maxs = [], [], [], [], []
                 p_values, p_probs = [], []
                 reliability_records = []
+                p_machine_counts = []
                 defaults_means = [defaults.cutting_mean, defaults.drilling_mean, defaults.assembly_mean, defaults.inspection_mean]
                 for i, station in enumerate(STATIONS):
                     with st.expander(station, expanded=(i == 0)):
+                        p_machine_counts.append(st.number_input(f"{station} number of parallel machines", 1, 50, int(defaults.station_machine_counts[i]), 1, key=f"{prefix}_{station}_machines"))
                         p_means.append(st.number_input(f"{station} mean processing time", 0.1, 1000.0, float(defaults_means[i]), 0.5, key=f"{prefix}_{station}_mean"))
                         kinds = ["Normal", "Uniform", "Custom"]
                         default_kind = defaults.station_distributions[i]
@@ -306,7 +345,7 @@ with tab3:
                 inspection_mean=float(p_means[3]), station_distributions=tuple(p_dists), station_stds=tuple(p_stds),
                 station_uniform_min=tuple(p_mins), station_uniform_max=tuple(p_maxs),
                 station_custom_values=tuple(p_values), station_custom_probabilities=tuple(p_probs),
-                defect_check_mode=p_check_mode,
+                defect_check_mode=p_check_mode, station_machine_counts=tuple(int(x) for x in p_machine_counts),
                 **reliability_quality_config_kwargs(reliability_records), seed=int(p_seed),
             )
 
@@ -367,7 +406,7 @@ $$
 \text{Assembly}\rightarrow\text{Inspection}
 $$
 
-Each station has one machine and a FIFO input queue. Let $A_i$ denote the inter-arrival interval between products.
+Each stage has a configurable number of parallel identical machines sharing one FIFO input queue. Let $A_i$ denote the inter-arrival interval between products.
 
 **Normal inter-arrival or processing time (positive-truncated Normal)**
 
