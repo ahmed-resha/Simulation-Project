@@ -404,36 +404,30 @@ Each station has its own independent distribution type and parameters: Normal me
 
 ### 2. Machine reliability model
 
-Each station has its own MTBF and mean repair duration. Time between failures and repair durations are Exponentially distributed:
+Each station independently selects a distribution for its time between failures (MTBF) and repair duration:
 
-$$
-T_f\sim\operatorname{Exp}(\lambda_f),\qquad
-\lambda_{f,i}=\frac{1}{MTBF_i}
-$$
-$$
-T_r\sim\operatorname{Exp}(\lambda_r),\qquad
-\lambda_{r,i}=\frac{1}{\text{Mean repair time}_i}
-$$
+- **Exponential:** configured mean is the scale parameter; rate $\lambda=1/\mu$.
+- **Normal:** configured mean and standard deviation; non-positive samples are rejected.
+- **Uniform:** configured positive minimum and maximum.
+- **Custom:** discrete values with normalized non-negative weights.
 
-Their probability density and mean are:
+The Exponential density is:
 
-$$
+$
 f(t)=\lambda e^{-\lambda t},\quad t\geq0,
 \qquad E[T]=\frac{1}{\lambda}
-$$
+$
 
 A failure interrupts an active operation. The operation restarts from the beginning after repair; previously completed processing on that product is not retained. The event engine processes arrivals, completions, failures, and repairs in chronological order.
 
 ### 3. Quality inspection
 
-Defect checks can run after every station (scrapping defective products immediately) or only once after the Inspection station. At each checked station, a product is scrapped with that station’s configured defect probability. The probability of a good pass is $p_d$, otherwise it is counted as good output:
+Defect checks can run after every station (scrapping defective products immediately) or only once after the Inspection station. At each checked station, the station-specific defect probability is itself sampled from its selected distribution: Fixed, Normal (truncated to $[0,1]$), Uniform on configured bounds in $[0,1]$, or Custom discrete values in $[0,1]$. A separate Bernoulli draw then determines whether the product is scrapped:
 
-$$
-P(\text{scrap at }i)=p_{d,i},\qquad
-P(\text{pass at }i)=1-p_{d,i}
-$$
-
-A separate random draw is made for each inspected product.
+$
+P(\text{scrap at }i\mid p_{d,i})=p_{d,i},\qquad
+P(\text{pass at }i\mid p_{d,i})=1-p_{d,i}
+$
 
 ### 4. Station performance equations
 
