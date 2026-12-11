@@ -83,7 +83,7 @@ class ManufacturingSimulationTests(unittest.TestCase):
         cfg = FactoryConfig(
             horizon=90, arrival_mean=2, arrival_std=0,
             station_distributions=("Normal",) * 4,
-            station_cvs=(0, 0, 0, 0),
+            station_stds=(0, 0, 0, 0),
             station_mtbf=(100000,) * 4,
             station_repair_mean=(1,) * 4,
             defect_check_mode="After each station",
@@ -99,7 +99,7 @@ class ManufacturingSimulationTests(unittest.TestCase):
     def test_final_inspection_mode_ignores_upstream_defect_probabilities(self):
         cfg = FactoryConfig(
             horizon=90, arrival_mean=2, arrival_std=0,
-            station_cvs=(0, 0, 0, 0),
+            station_stds=(0, 0, 0, 0),
             station_mtbf=(100000,) * 4,
             station_repair_mean=(1,) * 4,
             defect_check_mode="Final inspection only",
@@ -119,7 +119,7 @@ class ManufacturingSimulationTests(unittest.TestCase):
             station_custom_probabilities=((1.0,), (1.0, 1.0), (1.0,), (1.0,)),
             station_uniform_min=(0.5, 1.0, 0.5, 0.5),
             station_uniform_max=(10.0, 2.0, 10.0, 10.0),
-            station_cvs=(0.0, 0.0, 0.0, 0.0),
+            station_stds=(0.0, 0.0, 0.0, 0.0),
             station_mtbf=(100000,) * 4,
             station_repair_mean=(1,) * 4,
             station_defect_probabilities=(0.0,) * 4,
