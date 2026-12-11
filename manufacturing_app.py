@@ -103,7 +103,7 @@ cfg = FactoryConfig(
     seed=int(seed),
 )
 
-tab1, tab2, tab3, tab4 = st.tabs(["Run & results", "Distribution profiles", "Scenario comparison", "Model explanation"])
+tab1, tab2, tab3, tab4 = st.tabs(["Simulation & results", "Input distributions", "Configuration comparison", "Model explanation"])
 
 with tab1:
     try:
@@ -152,7 +152,7 @@ with tab1:
         st.dataframe(timeline, use_container_width=True, height=350)
 
 with tab2:
-    st.subheader("Input probability distributions")
+    st.subheader("Input distribution validation")
     st.write("These profiles show the probability model currently selected in the sidebar. Custom distributions are discrete probability mass functions; Normal and Uniform profiles are shown as density curves.")
     try:
         arrival_profile = distribution_profile(cfg.arrival_distribution, cfg.arrival_mean, cfg.arrival_std,
@@ -180,7 +180,7 @@ with tab2:
         st.error(str(exc))
 
 with tab3:
-    st.subheader("Compare two factory configurations")
+    st.subheader("Configuration comparison")
     st.write("Define Configuration A and Configuration B independently. Each is evaluated with repeated simulation runs using matched random seeds, just like the SmartStock policy comparison.")
 
     def factory_config_editor(label, prefix, defaults):
