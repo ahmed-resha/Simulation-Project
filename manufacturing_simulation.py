@@ -286,7 +286,11 @@ def simulate_factory(cfg: FactoryConfig) -> tuple[pd.DataFrame, pd.DataFrame, di
             machine["completed"] += 1
             timeline.append({"Time": now, "Event": "Completed", "Station": STATIONS[i], "Product": pid})
             check_here = cfg.defect_check_mode == "After each station" or i == len(STATIONS) - 1
-            defect_probability = sample_reliability_distribution(rng, cfg.station_defect_distributions[i], cfg.station_defect_probabilities[i], cfg.station_defect_stds[i], cfg.station_defect_uniform_min[i], cfg.station_defect_uniform_max[i], cfg.station_defect_custom_values[i], cfg.station_defect_custom_probabilities[i], f"{STATIONS[i]} defect probability", bounded_probability=True) if check_here else 0.0
+            defect_mean = cfg.station_defect_probabilities[i]
+            # Preserve the legacy overall defect_probability setting for untouched defaults.
+            if i == len(STATIONS) - 1 and cfg.station_defect_probabilities == (0.0, 0.0, 0.0, 0.04):
+                defect_mean = cfg.defect_probability
+            defect_probability = sample_reliability_distribution(rng, cfg.station_defect_distributions[i], defect_mean, cfg.station_defect_stds[i], cfg.station_defect_uniform_min[i], cfg.station_defect_uniform_max[i], cfg.station_defect_custom_values[i], cfg.station_defect_custom_probabilities[i], f"{STATIONS[i]} defect probability", bounded_probability=True) if check_here else 0.0
             is_defective = check_here and rng.random() < defect_probability
             if is_defective:
                 scrapped += 1
