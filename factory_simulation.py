@@ -385,23 +385,29 @@ def simulate_factory(cfg: FactoryConfig) -> tuple[pd.DataFrame, pd.DataFrame, di
 
 
 def find_optimal_machine_counts(
-    base: FactoryConfig, target_throughput: float, max_total_machines: int = 12,
+    base: FactoryConfig, target_throughput: float, available_budget: float,
     max_machines_per_stage: int | None = None, replications: int = 5,
 ) -> tuple[pd.DataFrame, dict[str, Any] | None]:
-    """Find the least-cost allocation; total search budget is the only default machine cap."""
+    """Find the least-cost machine allocation that fits the machine-purchase budget."""
     from itertools import product
     if target_throughput <= 0:
         raise ValueError("Target throughput must be positive.")
+    if not np.isfinite(available_budget) or available_budget < sum(base.station_machine_purchase_costs):
+        raise ValueError("Available budget must cover at least one machine at every station.")
+    if replications < 1:
+        raise ValueError("At least one replication is required.")
     if max_machines_per_stage is None:
-        max_machines_per_stage = max_total_machines
-    if replications < 1 or max_total_machines < len(STATIONS) or max_machines_per_stage < 1:
-        raise ValueError("Search limits must allow at least one machine at every stage.")
+        cheapest_machine = min(base.station_machine_purchase_costs)
+        max_machines_per_stage = int(available_budget // cheapest_machine)
+    if max_machines_per_stage < 1:
+        raise ValueError("Available budget is too low to allocate machines.")
     candidates = []
     seed = base.seed
     for allocation in product(range(1, max_machines_per_stage + 1), repeat=len(STATIONS)):
-        total = sum(allocation)
-        if total > max_total_machines:
+        purchase_cost = float(sum(n * cost for n, cost in zip(allocation, base.station_machine_purchase_costs)))
+        if purchase_cost > available_budget:
             continue
+        total = sum(allocation)
         outcomes = []
         for rep in range(replications):
             run_cfg = FactoryConfig(**{**base.__dict__, "station_machine_counts": tuple(allocation),
@@ -414,24 +420,23 @@ def find_optimal_machine_counts(
         avg_cost = float(np.mean([x["Total operating and capital cost"] for x in outcomes]))
         candidates.append({"Cutting machines": allocation[0], "Drilling machines": allocation[1],
                            "Assembly machines": allocation[2], "Inspection machines": allocation[3],
-                           "Total machines": total, "Mean throughput (products/hour)": mean,
-                           "Mean total cost": avg_cost,
+                           "Total machines": total, "Machine purchase cost": purchase_cost,
+                           "Mean throughput (products/hour)": mean, "Mean total cost": avg_cost,
                            "Std. dev. throughput": sd, "Target met": mean >= target_throughput})
     results = pd.DataFrame(candidates)
     if results.empty:
         return results, None
     feasible = results[results["Target met"]].sort_values(
-        ["Mean total cost", "Total machines", "Std. dev. throughput", "Mean throughput (products/hour)"],
-        ascending=[True, True, True, False])
+        ["Mean total cost", "Machine purchase cost", "Total machines", "Std. dev. throughput",
+         "Mean throughput (products/hour)"],
+        ascending=[True, True, True, True, False])
     if feasible.empty:
-        best = results.sort_values(["Mean throughput (products/hour)", "Total machines"],
-                                   ascending=[False, True]).iloc[0].to_dict()
-        return results.sort_values(["Total machines", "Mean throughput (products/hour)"],
-                                   ascending=[True, False]).reset_index(drop=True), None
+        return results.sort_values(["Mean throughput (products/hour)", "Mean total cost"],
+                                   ascending=[False, True]).reset_index(drop=True), None
     recommendation = feasible.iloc[0].to_dict()
-    return results.sort_values(["Mean total cost", "Total machines", "Mean throughput (products/hour)"],
-                               ascending=[True, True, False]).reset_index(drop=True), recommendation
-
+    return results.sort_values(["Mean total cost", "Machine purchase cost", "Total machines",
+                                "Mean throughput (products/hour)"],
+                               ascending=[True, True, True, False]).reset_index(drop=True), recommendation
 
 def compare_factory_scenarios(base: FactoryConfig, scenarios: dict[str, FactoryConfig], replications: int = 20) -> pd.DataFrame:
     if replications < 1:
