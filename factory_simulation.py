@@ -39,7 +39,6 @@ class FactoryConfig:
     station_custom_probabilities: tuple[tuple[float, ...], ...] = ((0.1, 0.2, 0.4, 0.2, 0.1),) * 4
     station_mtbf: tuple[float, ...] = (240.0,) * 4
     station_repair_mean: tuple[float, ...] = (20.0,) * 4
-    defect_check_mode: str = "Final inspection only"
     station_defect_probabilities: tuple[float, ...] = (0.0, 0.0, 0.0, 0.04)
     station_machine_counts: tuple[int, ...] = (1, 1, 1, 1)
     station_machine_purchase_costs: tuple[float, ...] = (5000.0, 6000.0, 8000.0, 4000.0)
@@ -201,8 +200,6 @@ def simulate_factory(cfg: FactoryConfig) -> tuple[pd.DataFrame, pd.DataFrame, di
     cost_inputs = cfg.station_machine_purchase_costs + cfg.station_working_cost_per_hour + cfg.station_repair_cost_per_hour
     if any(not np.isfinite(c) or c < 0 for c in cost_inputs):
         raise ValueError("Machine, working, and repair costs must be finite and non-negative.")
-    if cfg.defect_check_mode not in ("After each station", "Final inspection only"):
-        raise ValueError("Choose After each station or Final inspection only for defect checks.")
     if any(not 0 <= p <= 1 for p in cfg.station_defect_probabilities) or not 0 <= cfg.defect_probability <= 1:
         raise ValueError("Each station defect probability must be between 0 and 1.")
     # Validate distribution parameters before starting the event loop.
@@ -301,7 +298,7 @@ def simulate_factory(cfg: FactoryConfig) -> tuple[pd.DataFrame, pd.DataFrame, di
             machine["busy_time"] += duration
             machine["completed"] += 1
             timeline.append({"Time": now, "Event": "Completed", "Station": STATIONS[i], "Product": pid})
-            check_here = cfg.defect_check_mode == "After each station" or i == len(STATIONS) - 1
+            check_here = i == len(STATIONS) - 1
             defect_mean = cfg.station_defect_probabilities[i]
             # Preserve the legacy overall defect_probability setting for untouched defaults.
             if i == len(STATIONS) - 1 and cfg.station_defect_probabilities == (0.0, 0.0, 0.0, 0.04):
@@ -481,7 +478,7 @@ def compare_factory_configurations(configurations: dict[str, FactoryConfig], rep
         "mtbf", "repair_mean", "defect_probability", "station_distributions", "station_stds",
         "station_uniform_min", "station_uniform_max", "station_custom_values",
         "station_custom_probabilities", "station_mtbf", "station_repair_mean",
-        "defect_check_mode", "station_defect_probabilities", "station_machine_counts", "station_mtbf_distributions", "station_mtbf_stds", "station_mtbf_uniform_min", "station_mtbf_uniform_max", "station_mtbf_custom_values", "station_mtbf_custom_probabilities", "station_repair_distributions", "station_repair_stds", "station_repair_uniform_min", "station_repair_uniform_max", "station_repair_custom_values", "station_repair_custom_probabilities", "station_defect_distributions", "station_defect_stds", "station_defect_uniform_min", "station_defect_uniform_max", "station_defect_custom_values", "station_defect_custom_probabilities", "station_machine_purchase_costs", "station_working_cost_per_hour", "station_repair_cost_per_hour",
+        "station_defect_probabilities", "station_machine_counts", "station_mtbf_distributions", "station_mtbf_stds", "station_mtbf_uniform_min", "station_mtbf_uniform_max", "station_mtbf_custom_values", "station_mtbf_custom_probabilities", "station_repair_distributions", "station_repair_stds", "station_repair_uniform_min", "station_repair_uniform_max", "station_repair_custom_values", "station_repair_custom_probabilities", "station_defect_distributions", "station_defect_stds", "station_defect_uniform_min", "station_defect_uniform_max", "station_defect_custom_values", "station_defect_custom_probabilities", "station_machine_purchase_costs", "station_working_cost_per_hour", "station_repair_cost_per_hour",
     )
     rows = []
     seed_base = next(iter(configurations.values())).seed
