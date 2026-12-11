@@ -134,13 +134,13 @@ with tab1:
     with left:
         fig = px.bar(stations, x="Station", y="Utilization (%)", title="Machine utilization by station", text_auto=".1f")
         fig.update_yaxes(range=[0, 100])
-        st.plotly_chart(fig, use_container_width=True)
+        st.plotly_chart(fig, use_container_width=True, key="factory_utilization_chart")
     with right:
         fig = px.bar(stations, x="Station", y="Average queue length", title="Average queue by station", text_auto=".2f")
-        st.plotly_chart(fig, use_container_width=True)
+        st.plotly_chart(fig, use_container_width=True, key="factory_queue_chart")
 
     fig = px.bar(stations, x="Station", y="Downtime (min)", title="Accumulated machine downtime")
-    st.plotly_chart(fig, use_container_width=True)
+    st.plotly_chart(fig, use_container_width=True, key="factory_downtime_chart")
     left, right = st.columns(2)
     with left:
         st.dataframe(pd.DataFrame({"Metric": list(summary.keys()), "Value": list(summary.values())}), hide_index=True, use_container_width=True)
@@ -162,7 +162,7 @@ with tab2:
             st.markdown(f"**Inter-arrival time — {cfg.arrival_distribution}**")
             y = "Probability" if "Probability" in arrival_profile else ("Probability mass" if "Probability mass" in arrival_profile else "Probability density")
             fig = px.bar(arrival_profile, x="Value", y=y) if cfg.arrival_distribution == "Custom" else px.line(arrival_profile, x="Value", y=y)
-            st.plotly_chart(fig, use_container_width=True)
+            st.plotly_chart(fig, use_container_width=True, key="factory_arrival_distribution_chart")
             st.dataframe(arrival_profile, hide_index=True, use_container_width=True)
         with right:
             st.markdown("**Station-specific processing profiles**")
@@ -174,7 +174,7 @@ with tab2:
                 st.markdown(f"**{station} — {cfg.station_distributions[i]}**")
                 y = "Probability" if "Probability" in profile else ("Probability mass" if "Probability mass" in profile else "Probability density")
                 fig = px.bar(profile, x="Value", y=y) if cfg.station_distributions[i] == "Custom" else px.line(profile, x="Value", y=y)
-                st.plotly_chart(fig, use_container_width=True)
+                st.plotly_chart(fig, use_container_width=True, key=f"factory_station_distribution_{station.lower()}")
 
     except ValueError as exc:
         st.error(str(exc))
@@ -299,7 +299,7 @@ with tab3:
         )
         fig = px.bar(plot_data, x="Configuration", y="Average", error_y="Standard deviation",
                      title=f"Configuration comparison — {metric}")
-        st.plotly_chart(fig, use_container_width=True)
+        st.plotly_chart(fig, use_container_width=True, key="factory_configuration_comparison_chart")
         st.download_button(
             "Download configuration comparison (CSV)",
             result.to_csv(index=False).encode("utf-8"),
