@@ -3,7 +3,7 @@ import pandas as pd
 import plotly.express as px
 import plotly.graph_objects as go
 
-from manufacturing_simulation import (
+from factory_simulation import (
     FactoryConfig, STATIONS, compare_factory_scenarios, compare_factory_configurations,
     distribution_profile, simulate_factory, find_optimal_machine_counts,
 )

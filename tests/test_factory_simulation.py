@@ -2,7 +2,7 @@ import unittest
 
 import numpy as np
 
-from manufacturing_simulation import (
+from factory_simulation import (
     FactoryConfig, STATIONS, sample_distribution, sample_reliability_distribution, simulate_factory,
 )
 
@@ -98,7 +98,7 @@ class ManufacturingSimulationTests(unittest.TestCase):
         self.assertEqual(summary["Repair cost"], 0.0)
 
     def test_machine_optimizer_finds_lowest_cost_feasible_allocation(self):
-        from manufacturing_simulation import find_optimal_machine_counts
+        from factory_simulation import find_optimal_machine_counts
         base = FactoryConfig(horizon=60, seed=5, station_mtbf=(100000.0,) * 4)
         results, recommendation = find_optimal_machine_counts(
             base, target_throughput=0.1, max_total_machines=5,
@@ -141,7 +141,7 @@ class ManufacturingSimulationTests(unittest.TestCase):
 
 
     def test_two_configuration_comparison_returns_means_and_standard_deviations(self):
-        from manufacturing_simulation import compare_factory_configurations
+        from factory_simulation import compare_factory_configurations
         configurations = {
             "A": FactoryConfig(horizon=90, seed=10),
             "B": FactoryConfig(horizon=90, cutting_mean=2.0, seed=999),
@@ -205,7 +205,7 @@ class ManufacturingSimulationTests(unittest.TestCase):
         self.assertEqual(set(started["Station"]), set(STATIONS))
 
     def test_comparison_requires_two_configurations_and_two_replications(self):
-        from manufacturing_simulation import compare_factory_configurations
+        from factory_simulation import compare_factory_configurations
         with self.assertRaises(ValueError):
             compare_factory_configurations({"Only one": FactoryConfig()}, replications=3)
         with self.assertRaises(ValueError):

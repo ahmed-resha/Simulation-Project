@@ -2,7 +2,7 @@ import unittest
 
 import numpy as np
 
-from stock_simulation import Config, distribution_profile, sample_demand, sample_lead_time, simulate
+from inventory_simulation import Config, distribution_profile, sample_demand, sample_lead_time, simulate
 
 
 class StockCustomDistributionTests(unittest.TestCase):

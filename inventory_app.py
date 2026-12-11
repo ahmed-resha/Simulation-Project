@@ -3,10 +3,10 @@ import pandas as pd
 import plotly.express as px
 import plotly.graph_objects as go
 
-from stock_simulation import Config, simulate, compare_policies, distribution_profile
+from inventory_simulation import Config, simulate, compare_policies, distribution_profile
 
-st.set_page_config(page_title="SmartStock | Inventory Simulator", page_icon="", layout="wide")
-st.title("SmartStock")
+st.set_page_config(page_title="SmartInventory | Inventory Simulator", page_icon="", layout="wide")
+st.title("SmartInventory")
 st.caption("Stochastic inventory and warehouse management simulator")
 st.markdown("Explore how probability distributions for customer demand and supplier lead time affect service level and inventory cost.")
 
@@ -139,7 +139,7 @@ with tab1:
     with right:
         st.dataframe(df, use_container_width=True, height=350)
     st.download_button("Download daily simulation results (CSV)", df.to_csv(index=False).encode("utf-8"),
-                       file_name="smartstock_daily_results.csv", mime="text/csv")
+                       file_name="smartinventory_daily_results.csv", mime="text/csv")
 
 
     st.subheader("Optimal variables finder")
@@ -197,7 +197,7 @@ with tab1:
                         title="Average total cost by M and N")
         st.plotly_chart(fig, use_container_width=True)
         st.download_button("Download optimization results (CSV)", comparison.to_csv(index=False).encode("utf-8"),
-                           file_name="smartstock_optimization_results.csv", mime="text/csv")
+                           file_name="smartinventory_optimization_results.csv", mime="text/csv")
 
 with tab2:
     st.subheader("Input distribution validation")
