@@ -16,12 +16,12 @@ streamlit run manufacturing_app.py
 
 ### Features
 - Event-driven product arrivals and FIFO queues at each station.
-- Configurable Normal, Uniform, or custom discrete probability distributions for product inter-arrival times and processing durations.
+- Configurable Normal, Uniform, or custom discrete probability distributions for inter-arrival times and each station's processing durations.
 - Custom distributions accept comma-separated values and matching probabilities; probabilities are normalized automatically.
-- Normal processing uses station-specific means and a configurable coefficient of variation; Normal samples at or below zero are rejected.
+- Each station has its own processing mean, distribution type, and parameters (Normal CV, Uniform bounds, or Custom values and probabilities). Normal samples at or below zero are rejected.
 - Distribution profile charts and probability tables for both random inputs.
-- Machine breakdowns, repair times, and interrupted-operation restart.
-- Final inspection with configurable defect/scrap probability.
+- Independent MTBF and mean repair-time settings for every station; failures interrupt operations, which restart after repair.
+- Station-specific defect probabilities, with either final-inspection-only checks or checks after every station (immediate scrap).
 - Machine utilization, downtime, failures, average queue lengths, throughput, flow time, WIP, and bottleneck estimates.
 - Event-log and station-statistics CSV exports.
 - Side-by-side comparison of two independently configurable factory setups, using matched random seeds across repeated replications.
@@ -39,7 +39,7 @@ streamlit run manufacturing_app.py
 - No preventive maintenance or shift calendars. Work unfinished at the horizon remains in work-in-process.
 
 ### Configuration comparison
-Open the **Compare configurations** tab to define Configuration A and Configuration B independently. Each setup includes the shift horizon, arrival and processing distributions (including custom values and probabilities), station processing means, machine reliability, and defect probability. Run multiple replications to compare average performance and standard deviations with matched random seeds.
+Open the **Configuration comparison** tab to define Configuration A and Configuration B independently. Each setup includes the shift horizon, arrival distribution, each station's processing distribution and parameters, station-specific reliability and defect probabilities, and defect-check timing. Run multiple replications to compare average performance and standard deviations with matched random seeds.
 
 ### Suggested experiments
 1. Compare Normal, Uniform, and custom inter-arrival times while keeping other parameters fixed.
@@ -56,7 +56,7 @@ python -m unittest discover -s tests -v
 
 ## 2. SmartStock — Inventory Management Simulator
 
-The inventory simulation is available in `stock_app.py`, with its model in `stock_simulation.py`.
+The inventory simulation is available in `stock_app.py`, with its model in `stock_simulation.py`. Its navigation follows the same four-section structure as SmartFactory: **Simulation & results**, **Input distributions**, **Configuration comparison**, and **Model explanation**. The optimal M/N finder is included within Simulation & results.
 
 ### Run SmartStock
 ```bash
@@ -71,7 +71,8 @@ streamlit run stock_app.py
 - Custom distributions accept comma-separated non-negative integer values and matching probabilities; probabilities are normalized automatically.
 - Distribution plots comparing observed simulation frequencies with theoretical probability masses.
 - Periodic-review order-up-to policy with target level M and review interval N.
-- Repeated policy comparison subject to a service-level target.
+- Repeated policy comparison subject to a service-level target, with matched seeds and full input reporting.
+- Optimal M/N finder that searches for the lowest-cost policy meeting the selected service-level target.
 - FIFO inventory aging and optional expiry.
 - Ordering, delivery, holding, shortage, and expiry costs.
 - CSV export of daily results and policy-comparison results.
