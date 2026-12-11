@@ -8,7 +8,7 @@ from manufacturing_simulation import (
     distribution_profile, simulate_factory,
 )
 
-st.set_page_config(page_title="SmartFactory | Production Line Simulator", page_icon="🏭", layout="wide")
+st.set_page_config(page_title="SmartFactory | Production Line Simulator", page_icon="", layout="wide")
 st.title("SmartFactory")
 st.caption("Discrete-event smart manufacturing production line simulator")
 st.markdown("Model a four-stage factory, investigate machine breakdowns, identify bottlenecks, and compare operational scenarios.")
@@ -163,6 +163,7 @@ with tab2:
             y = "Probability" if "Probability" in arrival_profile else ("Probability mass" if "Probability mass" in arrival_profile else "Probability density")
             fig = px.bar(arrival_profile, x="Value", y=y) if cfg.arrival_distribution == "Custom" else px.line(arrival_profile, x="Value", y=y)
             st.plotly_chart(fig, use_container_width=True, key="factory_arrival_distribution_chart")
+            st.markdown("**Inter-arrival time distribution table**")
             st.dataframe(arrival_profile, hide_index=True, use_container_width=True)
         with right:
             st.markdown("**Station-specific processing profiles**")
@@ -175,6 +176,8 @@ with tab2:
                 y = "Probability" if "Probability" in profile else ("Probability mass" if "Probability mass" in profile else "Probability density")
                 fig = px.bar(profile, x="Value", y=y) if cfg.station_distributions[i] == "Custom" else px.line(profile, x="Value", y=y)
                 st.plotly_chart(fig, use_container_width=True, key=f"factory_station_distribution_{station.lower()}")
+                st.markdown(f"**{station} distribution table**")
+                st.dataframe(profile, hide_index=True, use_container_width=True)
 
     except ValueError as exc:
         st.error(str(exc))
