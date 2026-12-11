@@ -46,7 +46,7 @@ with st.sidebar:
 
     station_means = []
     station_distributions = []
-    station_cvs = []
+    station_stds = []
     station_uniform_min = []
     station_uniform_max = []
     station_custom_values = []
@@ -61,10 +61,10 @@ with st.sidebar:
             station_means.append(st.number_input(f"{station} mean processing time (min)", 0.1, 120.0, mean_defaults[i], 0.5, key=f"main_{station}_mean"))
             kind = st.selectbox(f"{station} processing distribution", ["Normal", "Uniform", "Custom"], key=f"main_{station}_dist")
             station_distributions.append(kind)
-            cv_value, lo, hi = 0.20, 0.5, 10.0
+            std_value, lo, hi = [0.6, 0.8, 1.0, 0.4][i], 0.5, 10.0
             values, probs = (1.0, 2.0, 4.0, 6.0, 8.0), (0.1, 0.2, 0.4, 0.2, 0.1)
             if kind == "Normal":
-                cv_value = st.slider(f"{station} coefficient of variation", 0.0, 1.5, 0.20, 0.05, key=f"main_{station}_cv")
+                std_value = st.number_input(f"{station} processing standard deviation (min)", 0.0, 120.0, std_value, 0.1, key=f"main_{station}_std")
             elif kind == "Uniform":
                 lo = st.number_input(f"{station} minimum time (min)", 0.1, 120.0, 0.5, 0.5, key=f"main_{station}_min")
                 hi = st.number_input(f"{station} maximum time (min)", float(lo), 240.0, 10.0, 0.5, key=f"main_{station}_max")
@@ -77,7 +77,7 @@ with st.sidebar:
                 except ValueError:
                     st.error(f"{station}: custom values and probabilities must be numeric.")
                     st.stop()
-            station_cvs.append(cv_value)
+            station_stds.append(std_value)
             station_uniform_min.append(lo)
             station_uniform_max.append(hi)
             station_custom_values.append(values)
@@ -95,7 +95,7 @@ cfg = FactoryConfig(
     arrival_custom_values=arrival_custom_values, arrival_custom_probabilities=arrival_custom_probabilities,
     cutting_mean=float(station_means[0]), drilling_mean=float(station_means[1]),
     assembly_mean=float(station_means[2]), inspection_mean=float(station_means[3]),
-    station_distributions=tuple(station_distributions), station_cvs=tuple(station_cvs),
+    station_distributions=tuple(station_distributions), station_stds=tuple(station_stds),
     station_uniform_min=tuple(station_uniform_min), station_uniform_max=tuple(station_uniform_max),
     station_custom_values=tuple(station_custom_values), station_custom_probabilities=tuple(station_custom_probabilities),
     station_mtbf=tuple(station_mtbf), station_repair_mean=tuple(station_repair_mean),
@@ -169,7 +169,7 @@ with tab2:
             st.markdown("**Station-specific processing profiles**")
             means = [cfg.cutting_mean, cfg.drilling_mean, cfg.assembly_mean, cfg.inspection_mean]
             for i, station in enumerate(STATIONS):
-                profile = distribution_profile(cfg.station_distributions[i], means[i], means[i] * cfg.station_cvs[i],
+                profile = distribution_profile(cfg.station_distributions[i], means[i], means[i] * cfg.station_stds[i],
                     cfg.station_uniform_min[i], cfg.station_uniform_max[i], cfg.station_custom_values[i],
                     cfg.station_custom_probabilities[i], f"{station} processing time")
                 st.markdown(f"**{station} — {cfg.station_distributions[i]}**")
@@ -218,7 +218,7 @@ with tab3:
 
             with right:
                 st.markdown("**Independent station settings**")
-                p_means, p_dists, p_cvs, p_mins, p_maxs = [], [], [], [], []
+                p_means, p_dists, p_stds, p_mins, p_maxs = [], [], [], [], []
                 p_values, p_probs, p_mtbfs, p_repairs, p_defect_probs = [], [], [], [], []
                 defaults_means = [defaults.cutting_mean, defaults.drilling_mean, defaults.assembly_mean, defaults.inspection_mean]
                 for i, station in enumerate(STATIONS):
@@ -228,10 +228,10 @@ with tab3:
                         default_kind = defaults.station_distributions[i]
                         kind = st.selectbox(f"{station} distribution", kinds, index=kinds.index(default_kind), key=f"{prefix}_{station}_dist")
                         p_dists.append(kind)
-                        cv_i, min_i, max_i = defaults.station_cvs[i], defaults.station_uniform_min[i], defaults.station_uniform_max[i]
+                        std_i, min_i, max_i = defaults.station_stds[i], defaults.station_uniform_min[i], defaults.station_uniform_max[i]
                         vals_i, probs_i = defaults.station_custom_values[i], defaults.station_custom_probabilities[i]
                         if kind == "Normal":
-                            cv_i = st.slider(f"{station} CV", 0.0, 1.5, float(cv_i), 0.05, key=f"{prefix}_{station}_cv")
+                            std_i = st.number_input(f"{station} processing standard deviation (min)", 0.0, 120.0, float(std_i), 0.1, key=f"{prefix}_{station}_std")
                         elif kind == "Uniform":
                             min_i = st.number_input(f"{station} minimum time", 0.1, 1000.0, float(min_i), 0.5, key=f"{prefix}_{station}_min")
                             max_i = st.number_input(f"{station} maximum time", float(min_i), 2000.0, max(float(min_i), float(max_i)), 0.5, key=f"{prefix}_{station}_max")
@@ -244,7 +244,7 @@ with tab3:
                             except ValueError:
                                 st.error(f"{station}: custom entries must be numeric.")
                                 st.stop()
-                        p_cvs.append(cv_i); p_mins.append(min_i); p_maxs.append(max_i)
+                        p_stds.append(std_i); p_mins.append(min_i); p_maxs.append(max_i)
                         p_values.append(tuple(vals_i)); p_probs.append(tuple(probs_i))
                         p_mtbfs.append(st.number_input(f"{station} MTBF (min)", 1.0, 10000.0, float(defaults.station_mtbf[i]), 10.0, key=f"{prefix}_{station}_mtbf"))
                         p_repairs.append(st.number_input(f"{station} mean repair time (min)", 0.1, 2000.0, float(defaults.station_repair_mean[i]), 1.0, key=f"{prefix}_{station}_repair"))
@@ -258,7 +258,7 @@ with tab3:
                 arrival_min=float(p_arrival_min), arrival_max=float(p_arrival_max),
                 arrival_custom_values=tuple(p_arrival_values), arrival_custom_probabilities=tuple(p_arrival_probs),
                 cutting_mean=float(p_means[0]), drilling_mean=float(p_means[1]), assembly_mean=float(p_means[2]),
-                inspection_mean=float(p_means[3]), station_distributions=tuple(p_dists), station_cvs=tuple(p_cvs),
+                inspection_mean=float(p_means[3]), station_distributions=tuple(p_dists), station_stds=tuple(p_stds),
                 station_uniform_min=tuple(p_mins), station_uniform_max=tuple(p_maxs),
                 station_custom_values=tuple(p_values), station_custom_probabilities=tuple(p_probs),
                 station_mtbf=tuple(p_mtbfs), station_repair_mean=tuple(p_repairs),
@@ -334,10 +334,10 @@ The simulator repeatedly samples from the Normal distribution until a positive v
 
 $$
 \mu_i=\text{configured station mean},\qquad
-\sigma_i=\mu_i\,CV_i
+\sigma_i=\mu_i\,\sigma_i
 $$
 
-where each station has its own coefficient of variation, $CV_i$.
+where $\sigma_i$ is the configured standard deviation for station $i$.
 
 **Uniform distribution**
 
@@ -355,7 +355,7 @@ p_i=\frac{w_i}{\sum_{j=1}^{m}w_j},\qquad
 P(X=x_i)=p_i
 $$
 
-Each station has its own independent distribution type and parameters: Normal CV, Uniform bounds, or Custom values and probabilities.
+Each station has its own independent distribution type and parameters: Normal mean and standard deviation, Uniform bounds, or Custom values and probabilities.
 
 ### 2. Machine reliability model
 
