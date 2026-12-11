@@ -334,7 +334,7 @@ The simulator repeatedly samples from the Normal distribution until a positive v
 \sigma_i=\mu_i\,CV
 \]
 
-where \(CV\) is the common coefficient of variation.
+where each station has its own coefficient of variation, \(CV_i\).
 
 **Uniform distribution**
 
