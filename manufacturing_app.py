@@ -4,7 +4,7 @@ import plotly.express as px
 import plotly.graph_objects as go
 
 from manufacturing_simulation import (
-    FactoryConfig, STATIONS, compare_factory_scenarios,
+    FactoryConfig, STATIONS, compare_factory_scenarios, compare_factory_configurations,
     distribution_profile, simulate_factory,
 )
 
@@ -166,29 +166,130 @@ with tab2:
         st.error(str(exc))
 
 with tab3:
-    st.subheader("Compare operating scenarios")
-    st.write("Scenarios retain the selected probability distributions and vary arrival pressure, reliability, or drilling capacity.")
-    replications = st.slider("Replications per scenario", 5, 100, 25, 5)
-    scenarios = {
-        "Baseline": cfg,
-        "Lower arrival pressure": FactoryConfig(**{**cfg.__dict__, "arrival_mean": cfg.arrival_mean * 1.25}),
-        "Improved reliability": FactoryConfig(**{**cfg.__dict__, "mtbf": cfg.mtbf * 1.5, "repair_mean": cfg.repair_mean * 0.75}),
-        "Faster drilling": FactoryConfig(**{**cfg.__dict__, "drilling_mean": max(0.1, cfg.drilling_mean * 0.7)}),
-    }
-    if st.button("Run scenario comparison", type="primary"):
-        with st.spinner("Running replicated scenarios..."):
+    st.subheader("Compare two factory configurations")
+    st.write("Define Configuration A and Configuration B independently. Each is evaluated with repeated simulation runs using matched random seeds, just like the SmartStock policy comparison.")
+
+    def factory_config_editor(label, prefix, defaults):
+        with st.expander(label, expanded=(prefix == "A")):
+            left, right = st.columns(2)
+            with left:
+                st.markdown("**System and arrivals**")
+                p_horizon = st.number_input("Shift duration (minutes)", 30.0, 10000.0, float(defaults.horizon), 30.0, key=f"{prefix}_horizon")
+                arrival_options = ["Normal", "Uniform", "Custom"]
+                p_arrival_dist = st.selectbox("Inter-arrival distribution", arrival_options, index=arrival_options.index(defaults.arrival_distribution), key=f"{prefix}_arrival_dist")
+                p_arrival_values, p_arrival_probs = defaults.arrival_custom_values, defaults.arrival_custom_probabilities
+                if p_arrival_dist == "Normal":
+                    p_arrival_mean = st.number_input("Mean inter-arrival time", 0.1, 1000.0, float(defaults.arrival_mean), 0.5, key=f"{prefix}_arrival_mean")
+                    p_arrival_std = st.number_input("Inter-arrival standard deviation", 0.0, 500.0, float(defaults.arrival_std), 0.25, key=f"{prefix}_arrival_std")
+                    p_arrival_min, p_arrival_max = defaults.arrival_min, defaults.arrival_max
+                elif p_arrival_dist == "Uniform":
+                    p_arrival_min = st.number_input("Minimum inter-arrival time", 0.1, 1000.0, float(defaults.arrival_min), 0.5, key=f"{prefix}_arrival_min")
+                    p_arrival_max = st.number_input("Maximum inter-arrival time", float(p_arrival_min), 2000.0, max(float(p_arrival_min), float(defaults.arrival_max)), 0.5, key=f"{prefix}_arrival_max")
+                    p_arrival_mean, p_arrival_std = defaults.arrival_mean, defaults.arrival_std
+                else:
+                    p_arrival_mean, p_arrival_std = defaults.arrival_mean, defaults.arrival_std
+                    p_arrival_min, p_arrival_max = defaults.arrival_min, defaults.arrival_max
+                    av = st.text_input("Custom inter-arrival values", ", ".join(map(str, defaults.arrival_custom_values)), key=f"{prefix}_arrival_values")
+                    ap = st.text_input("Custom inter-arrival probabilities", ", ".join(map(str, defaults.arrival_custom_probabilities)), key=f"{prefix}_arrival_probs")
+                    try:
+                        p_arrival_values = tuple(float(x.strip()) for x in av.split(",") if x.strip())
+                        p_arrival_probs = tuple(float(x.strip()) for x in ap.split(",") if x.strip())
+                    except ValueError:
+                        st.error(f"{label}: custom arrival entries must be numeric.")
+                        st.stop()
+
+                st.markdown("**Processing-time distribution**")
+                processing_options = ["Normal", "Uniform", "Custom"]
+                p_processing_dist = st.selectbox("Processing distribution", processing_options, index=processing_options.index(defaults.processing_distribution), key=f"{prefix}_processing_dist")
+                p_processing_values, p_processing_probs = defaults.processing_custom_values, defaults.processing_custom_probabilities
+                if p_processing_dist == "Normal":
+                    p_cv = st.slider("Processing-time coefficient of variation", 0.0, 1.5, float(defaults.processing_cv), 0.05, key=f"{prefix}_processing_cv")
+                    p_processing_min, p_processing_max = defaults.processing_min, defaults.processing_max
+                elif p_processing_dist == "Uniform":
+                    p_processing_min = st.number_input("Minimum processing time", 0.1, 1000.0, float(defaults.processing_min), 0.5, key=f"{prefix}_processing_min")
+                    p_processing_max = st.number_input("Maximum processing time", float(p_processing_min), 2000.0, max(float(p_processing_min), float(defaults.processing_max)), 0.5, key=f"{prefix}_processing_max")
+                    p_cv = defaults.processing_cv
+                else:
+                    p_cv = defaults.processing_cv
+                    p_processing_min, p_processing_max = defaults.processing_min, defaults.processing_max
+                    pv = st.text_input("Custom processing values", ", ".join(map(str, defaults.processing_custom_values)), key=f"{prefix}_processing_values")
+                    pp = st.text_input("Custom processing probabilities", ", ".join(map(str, defaults.processing_custom_probabilities)), key=f"{prefix}_processing_probs")
+                    try:
+                        p_processing_values = tuple(float(x.strip()) for x in pv.split(",") if x.strip())
+                        p_processing_probs = tuple(float(x.strip()) for x in pp.split(",") if x.strip())
+                    except ValueError:
+                        st.error(f"{label}: custom processing entries must be numeric.")
+                        st.stop()
+
+            with right:
+                st.markdown("**Station mean processing times**")
+                p_cutting = st.number_input("Cutting mean (min)", 0.1, 1000.0, float(defaults.cutting_mean), 0.5, key=f"{prefix}_cutting")
+                p_drilling = st.number_input("Drilling mean (min)", 0.1, 1000.0, float(defaults.drilling_mean), 0.5, key=f"{prefix}_drilling")
+                p_assembly = st.number_input("Assembly mean (min)", 0.1, 1000.0, float(defaults.assembly_mean), 0.5, key=f"{prefix}_assembly")
+                p_inspection = st.number_input("Inspection mean (min)", 0.1, 1000.0, float(defaults.inspection_mean), 0.5, key=f"{prefix}_inspection")
+                st.markdown("**Reliability and quality**")
+                p_mtbf = st.number_input("Mean time between failures (min)", 1.0, 10000.0, float(defaults.mtbf), 10.0, key=f"{prefix}_mtbf")
+                p_repair = st.number_input("Mean repair time (min)", 0.1, 2000.0, float(defaults.repair_mean), 1.0, key=f"{prefix}_repair")
+                p_defects = st.slider("Defect probability (%)", 0, 100, int(round(defaults.defect_probability * 100)), 1, key=f"{prefix}_defects")
+                p_seed = st.number_input("Base random seed", 0, 999999, int(defaults.seed), key=f"{prefix}_seed")
+
+            return FactoryConfig(
+                horizon=float(p_horizon),
+                arrival_distribution=p_arrival_dist, arrival_mean=float(p_arrival_mean), arrival_std=float(p_arrival_std),
+                arrival_min=float(p_arrival_min), arrival_max=float(p_arrival_max),
+                arrival_custom_values=tuple(p_arrival_values), arrival_custom_probabilities=tuple(p_arrival_probs),
+                processing_distribution=p_processing_dist, processing_cv=float(p_cv),
+                processing_min=float(p_processing_min), processing_max=float(p_processing_max),
+                processing_custom_values=tuple(p_processing_values), processing_custom_probabilities=tuple(p_processing_probs),
+                cutting_mean=float(p_cutting), drilling_mean=float(p_drilling), assembly_mean=float(p_assembly),
+                inspection_mean=float(p_inspection), mtbf=float(p_mtbf), repair_mean=float(p_repair),
+                defect_probability=float(p_defects) / 100.0, seed=int(p_seed),
+            )
+
+    config_a = factory_config_editor("Configuration A", "A", cfg)
+    config_b_defaults = FactoryConfig(**{
+        **cfg.__dict__,
+        "arrival_mean": cfg.arrival_mean * 0.9,
+        "drilling_mean": max(0.1, cfg.drilling_mean * 0.9),
+        "mtbf": cfg.mtbf * 1.2,
+    })
+    config_b = factory_config_editor("Configuration B", "B", config_b_defaults)
+    reps_compare = st.slider("Replications per configuration", 5, 100, 30, 5, key="factory_compare_reps")
+
+    if st.button("Compare configurations", type="primary", key="run_factory_config_comparison"):
+        with st.spinner("Running matched replications for both configurations..."):
             try:
-                st.session_state["factory_scenario_results"] = compare_factory_scenarios(cfg, scenarios, int(replications))
+                result = compare_factory_configurations(
+                    {"Configuration A": config_a, "Configuration B": config_b},
+                    int(reps_compare),
+                )
+                st.session_state["factory_two_config_results"] = result
             except ValueError as exc:
                 st.error(str(exc))
-    if "factory_scenario_results" in st.session_state:
-        result = st.session_state["factory_scenario_results"]
-        metric = st.selectbox("Metric to compare", ["Products completed", "Throughput (products/hour)", "Average flow time (min)", "Completion rate (%)", "Products scrapped", "WIP at horizon"])
-        view = result[result["Metric"] == metric]
-        fig = px.bar(view, x="Scenario", y="Mean", error_y="Std. dev.", title=f"Scenario comparison — {metric}")
+
+    if "factory_two_config_results" in st.session_state:
+        result = st.session_state["factory_two_config_results"]
+        st.subheader("Full configuration inputs and average results")
+        st.dataframe(result, use_container_width=True, hide_index=True)
+        metric_options = [
+            "Products completed", "Products arrived", "Products scrapped",
+            "Completion rate (%)", "Average flow time (min)",
+            "Throughput (products/hour)", "WIP at horizon",
+        ]
+        metric = st.selectbox("Performance measure", metric_options, key="factory_compare_metric")
+        mean_col, std_col = f"Mean {metric}", f"Std. dev. {metric}"
+        plot_data = result[["Configuration", mean_col, std_col]].rename(
+            columns={mean_col: "Average", std_col: "Standard deviation"}
+        )
+        fig = px.bar(plot_data, x="Configuration", y="Average", error_y="Standard deviation",
+                     title=f"Configuration comparison — {metric}")
         st.plotly_chart(fig, use_container_width=True)
-        st.dataframe(result, hide_index=True, use_container_width=True)
-        st.download_button("Download scenario results (CSV)", result.to_csv(index=False).encode("utf-8"), "factory_scenario_comparison.csv", "text/csv")
+        st.download_button(
+            "Download configuration comparison (CSV)",
+            result.to_csv(index=False).encode("utf-8"),
+            file_name="factory_configuration_comparison.csv",
+            mime="text/csv",
+        )
 
 with tab4:
     st.subheader("Conceptual model")
