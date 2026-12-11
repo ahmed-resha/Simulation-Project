@@ -219,7 +219,7 @@ def simulate_factory(cfg: FactoryConfig) -> tuple[pd.DataFrame, pd.DataFrame, di
 
     machines = [[{"busy": False, "down": False, "busy_time": 0.0,
                   "down_time": 0.0, "last_start": None, "completed": 0, "failures": 0,
-                  "operation_id": 0} for _ in range(count)] for count in cfg.station_machine_counts]
+                  "operation_id": 0, "current_product": None} for _ in range(count)] for count in cfg.station_machine_counts]
     queues = [[] for _ in STATIONS]
     products: dict[int, dict[str, Any]] = {}
     timeline: list[dict[str, Any]] = []
@@ -250,6 +250,7 @@ def simulate_factory(cfg: FactoryConfig) -> tuple[pd.DataFrame, pd.DataFrame, di
             pid = queues[i].pop(0)
             duration = process_duration(i)
             machine["busy"] = True
+            machine["current_product"] = pid
             machine["last_start"] = now
             machine["operation_id"] += 1
             op_id = machine["operation_id"]
@@ -290,6 +291,7 @@ def simulate_factory(cfg: FactoryConfig) -> tuple[pd.DataFrame, pd.DataFrame, di
             if not machine["busy"] or data["operation_id"] != machine["operation_id"]:
                 continue
             machine["busy"] = False
+            machine["current_product"] = None
             machine["busy_time"] += duration
             machine["completed"] += 1
             timeline.append({"Time": now, "Event": "Completed", "Station": STATIONS[i], "Product": pid})
@@ -320,19 +322,24 @@ def simulate_factory(cfg: FactoryConfig) -> tuple[pd.DataFrame, pd.DataFrame, di
             if machine["busy"] and not machine["down"] and data["operation_id"] == machine["operation_id"]:
                 machine["down"] = True
                 machine["busy"] = False
+                interrupted_product = machine["current_product"]
+                machine["current_product"] = None
+                if interrupted_product is not None:
+                    queues[i].insert(0, interrupted_product)
                 machine["failures"] += 1
                 if machine["last_start"] is not None:
                     machine["busy_time"] += max(0.0, now - machine["last_start"])
                 repair = sample_reliability_distribution(rng, cfg.station_repair_distributions[i], cfg.station_repair_mean[i], cfg.station_repair_stds[i], cfg.station_repair_uniform_min[i], cfg.station_repair_uniform_max[i], cfg.station_repair_custom_values[i], cfg.station_repair_custom_probabilities[i], f"{STATIONS[i]} repair duration")
                 schedule(now + repair, "repair", {"station": i, "machine": data["machine"], "repair": repair})
-                timeline.append({"Time": now, "Event": "Breakdown", "Station": STATIONS[i], "Product": None})
+                timeline.append({"Time": now, "Event": "Breakdown", "Station": STATIONS[i], "Machine": data["machine"] + 1, "Product": interrupted_product})
+                dispatch_station(i, now)
 
         elif kind == "repair":
             i = data["station"]
             machine = machines[i][data["machine"]]
             machine["down"] = False
             machine["down_time"] += data["repair"]
-            timeline.append({"Time": now, "Event": "Repaired", "Station": STATIONS[i], "Product": None})
+            timeline.append({"Time": now, "Event": "Repaired", "Station": STATIONS[i], "Machine": data["machine"] + 1, "Product": None})
             dispatch_station(i, now)
 
         last_queue_lengths = np.array([len(q) for q in queues], dtype=float)
@@ -361,6 +368,51 @@ def simulate_factory(cfg: FactoryConfig) -> tuple[pd.DataFrame, pd.DataFrame, di
         "Bottleneck station": str(station_df.sort_values("Average queue length", ascending=False).iloc[0]["Station"]),
     }
     return pd.DataFrame(timeline).sort_values("Time").reset_index(drop=True), station_df, summary
+
+
+def find_optimal_machine_counts(
+    base: FactoryConfig, target_throughput: float, max_total_machines: int = 12,
+    max_machines_per_stage: int = 6, replications: int = 5,
+) -> tuple[pd.DataFrame, dict[str, Any] | None]:
+    """Enumerate feasible machine allocations and return the minimum-cost target-meeting design."""
+    from itertools import product
+    if target_throughput <= 0:
+        raise ValueError("Target throughput must be positive.")
+    if replications < 1 or max_total_machines < len(STATIONS) or max_machines_per_stage < 1:
+        raise ValueError("Search limits must allow at least one machine at every stage.")
+    candidates = []
+    seed = base.seed
+    for allocation in product(range(1, max_machines_per_stage + 1), repeat=len(STATIONS)):
+        total = sum(allocation)
+        if total > max_total_machines:
+            continue
+        outcomes = []
+        for rep in range(replications):
+            run_cfg = FactoryConfig(**{**base.__dict__, "station_machine_counts": tuple(allocation),
+                                       "seed": seed + rep})
+            _, _, result = simulate_factory(run_cfg)
+            outcomes.append(result)
+        throughput = np.asarray([x["Throughput (products/hour)"] for x in outcomes], dtype=float)
+        mean = float(throughput.mean())
+        sd = float(throughput.std(ddof=1)) if replications > 1 else 0.0
+        candidates.append({"Cutting machines": allocation[0], "Drilling machines": allocation[1],
+                           "Assembly machines": allocation[2], "Inspection machines": allocation[3],
+                           "Total machines": total, "Mean throughput (products/hour)": mean,
+                           "Std. dev. throughput": sd, "Target met": mean >= target_throughput})
+    results = pd.DataFrame(candidates)
+    if results.empty:
+        return results, None
+    feasible = results[results["Target met"]].sort_values(
+        ["Total machines", "Std. dev. throughput", "Mean throughput (products/hour)"],
+        ascending=[True, True, False])
+    if feasible.empty:
+        best = results.sort_values(["Mean throughput (products/hour)", "Total machines"],
+                                   ascending=[False, True]).iloc[0].to_dict()
+        return results.sort_values(["Total machines", "Mean throughput (products/hour)"],
+                                   ascending=[True, False]).reset_index(drop=True), None
+    recommendation = feasible.iloc[0].to_dict()
+    return results.sort_values(["Total machines", "Mean throughput (products/hour)"],
+                               ascending=[True, False]).reset_index(drop=True), recommendation
 
 
 def compare_factory_scenarios(base: FactoryConfig, scenarios: dict[str, FactoryConfig], replications: int = 20) -> pd.DataFrame:
