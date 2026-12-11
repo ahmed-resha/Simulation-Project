@@ -108,7 +108,7 @@ with st.sidebar:
     mean_defaults = [3.0, 4.0, 5.0, 2.0]
     for i, station in enumerate(STATIONS):
         with st.expander(station, expanded=(i == 0)):
-            machine_counts.append(st.number_input(f"{station} number of parallel machines", 1, 50, 1, 1, key=f"main_{station}_machines"))
+            machine_counts.append(st.number_input(f"{station} number of parallel machines", min_value=1, value=1, step=1, key=f"main_{station}_machines"))
             st.markdown("**Cost settings**")
             machine_purchase_costs.append(st.number_input(f"{station} purchase cost per machine", 0.0, 10000000.0, [5000.0, 6000.0, 8000.0, 4000.0][i], 100.0, key=f"main_{station}_purchase_cost"))
             working_cost_rates.append(st.number_input(f"{station} working cost per machine-hour", 0.0, 100000.0, [25.0, 30.0, 35.0, 20.0][i], 1.0, key=f"main_{station}_working_cost"))
@@ -207,14 +207,14 @@ with tab1:
     st.metric("Total machine, working, and repair cost", f"{summary['Total operating and capital cost']:,.2f}")
     st.dataframe(stations[["Station", "Machines", "Machine purchase cost", "Working cost", "Repair cost", "Total cost"]], hide_index=True, use_container_width=True)
     st.subheader("Optimal machine allocation")
-    st.write("Searches allocations and recommends the lowest-cost setup that reaches the required average throughput. Costs include machine purchases, machine working time, and repair downtime.")
+    st.write("Searches integer allocations from 1 machine per stage up to the selected total-machine search budget. There is no fixed per-stage machine ceiling; the total search budget controls computation time. The lowest-cost allocation meeting the throughput target is recommended.")
     opt1, opt2, opt3 = st.columns(3)
     with opt1:
         target_throughput = st.number_input("Target throughput (products/hour)", 1.0, 10000.0, max(1.0, float(summary["Throughput (products/hour)"])), 1.0, key="factory_opt_target")
     with opt2:
-        max_total_machines = st.number_input("Maximum total machines", 4, 24, 12, 1, key="factory_opt_total")
+        max_total_machines = st.number_input("Maximum total machines to search", min_value=4, value=12, step=1, key="factory_opt_total")
     with opt3:
-        max_per_stage = st.number_input("Maximum machines per stage", 1, 8, 4, 1, key="factory_opt_stage")
+        max_per_stage = int(max_total_machines)
     opt_reps = st.slider("Optimizer replications per allocation", 1, 20, 3, 1, key="factory_opt_reps")
     if st.button("Find optimal machine allocation", type="primary", key="factory_find_optimal"):
         with st.spinner("Evaluating machine-count combinations..."):
@@ -321,7 +321,7 @@ with tab3:
                 defaults_means = [defaults.cutting_mean, defaults.drilling_mean, defaults.assembly_mean, defaults.inspection_mean]
                 for i, station in enumerate(STATIONS):
                     with st.expander(station, expanded=(i == 0)):
-                        p_machine_counts.append(st.number_input(f"{station} number of parallel machines", 1, 50, int(defaults.station_machine_counts[i]), 1, key=f"{prefix}_{station}_machines"))
+                        p_machine_counts.append(st.number_input(f"{station} number of parallel machines", min_value=1, value=int(defaults.station_machine_counts[i]), step=1, key=f"{prefix}_{station}_machines"))
                         p_purchase_costs.append(st.number_input(f"{station} purchase cost per machine", 0.0, 10000000.0, float(defaults.station_machine_purchase_costs[i]), 100.0, key=f"{prefix}_{station}_purchase_cost"))
                         p_working_costs.append(st.number_input(f"{station} working cost per machine-hour", 0.0, 100000.0, float(defaults.station_working_cost_per_hour[i]), 1.0, key=f"{prefix}_{station}_working_cost"))
                         p_repair_costs.append(st.number_input(f"{station} repair cost per downtime-hour", 0.0, 100000.0, float(defaults.station_repair_cost_per_hour[i]), 1.0, key=f"{prefix}_{station}_repair_cost"))
