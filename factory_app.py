@@ -18,8 +18,21 @@ def reliability_quality_editor(station, prefix, defaults, i):
     specs = [
         ("mtbf", "MTBF", defaults.station_mtbf[i], defaults.station_mtbf_distributions[i], defaults.station_mtbf_stds[i], defaults.station_mtbf_uniform_min[i], defaults.station_mtbf_uniform_max[i], defaults.station_mtbf_custom_values[i], defaults.station_mtbf_custom_probabilities[i], ["Normal", "Uniform", "Custom"], False),
         ("repair", "Repair duration", defaults.station_repair_mean[i], defaults.station_repair_distributions[i], defaults.station_repair_stds[i], defaults.station_repair_uniform_min[i], defaults.station_repair_uniform_max[i], defaults.station_repair_custom_values[i], defaults.station_repair_custom_probabilities[i], ["Normal", "Uniform", "Custom"], False),
-        ("defect", "Defect probability", defaults.station_defect_probabilities[i], defaults.station_defect_distributions[i], defaults.station_defect_stds[i], defaults.station_defect_uniform_min[i], defaults.station_defect_uniform_max[i], defaults.station_defect_custom_values[i], defaults.station_defect_custom_probabilities[i], ["Fixed", "Normal", "Uniform", "Custom"], True),
     ]
+    if i == len(STATIONS) - 1:
+        specs.append(("defect", "Defect probability", defaults.station_defect_probabilities[i], defaults.station_defect_distributions[i], defaults.station_defect_stds[i], defaults.station_defect_uniform_min[i], defaults.station_defect_uniform_max[i], defaults.station_defect_custom_values[i], defaults.station_defect_custom_probabilities[i], ["Fixed", "Normal", "Uniform", "Custom"], True))
+    else:
+        # Keep model configuration arrays complete, but expose no defect controls
+        # for the first three stages: quality inspection occurs at stage four only.
+        out.update({
+            "defect_distribution": defaults.station_defect_distributions[i],
+            "defect_mean": defaults.station_defect_probabilities[i],
+            "defect_std": defaults.station_defect_stds[i],
+            "defect_min": defaults.station_defect_uniform_min[i],
+            "defect_max": defaults.station_defect_uniform_max[i],
+            "defect_values": defaults.station_defect_custom_values[i],
+            "defect_probabilities": defaults.station_defect_custom_probabilities[i],
+        })
     for key, label, mean, default, std, lo, hi, vals, probs, options, probability in specs:
         st.markdown("**" + label + "**")
         kind = st.selectbox(station + " " + label + " distribution", options, index=options.index(default), key=prefix + "_" + station + "_" + key + "_kind")
@@ -47,7 +60,6 @@ def reliability_quality_editor(station, prefix, defaults, i):
                 st.stop()
             out[key + "_mean"] = float(mean)
     return out
-
 
 def reliability_quality_config_kwargs(records):
     groups = {"mtbf": ("station_mtbf_distributions", "station_mtbf", "station_mtbf_stds", "station_mtbf_uniform_min", "station_mtbf_uniform_max", "station_mtbf_custom_values", "station_mtbf_custom_probabilities"), "repair": ("station_repair_distributions", "station_repair_mean", "station_repair_stds", "station_repair_uniform_min", "station_repair_uniform_max", "station_repair_custom_values", "station_repair_custom_probabilities"), "defect": ("station_defect_distributions", "station_defect_probabilities", "station_defect_stds", "station_defect_uniform_min", "station_defect_uniform_max", "station_defect_custom_values", "station_defect_custom_probabilities")}
