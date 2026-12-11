@@ -44,53 +44,63 @@ with st.sidebar:
             st.error("Custom arrival values and probabilities must be numeric.")
             st.stop()
 
-    st.header("Processing-time distribution")
-    processing_distribution = st.selectbox("Distribution for all station processing times", ["Normal", "Uniform", "Custom"], key="processing_dist")
-    cv = 0.20
-    processing_min, processing_max = 0.5, 10.0
-    processing_custom_values = (1.0, 2.0, 4.0, 6.0, 8.0)
-    processing_custom_probabilities = (0.1, 0.2, 0.4, 0.2, 0.1)
-    if processing_distribution == "Normal":
-        cv = st.slider("Processing-time coefficient of variation", 0.0, 1.0, 0.20, 0.05)
-        st.caption("Each station uses its own mean and standard deviation = mean × CV. Non-positive samples are rejected.")
-    elif processing_distribution == "Uniform":
-        processing_min = st.number_input("Minimum processing time (min)", 0.1, 120.0, 0.5, 0.5)
-        processing_max = st.number_input("Maximum processing time (min)", 0.1, 240.0, 10.0, 0.5)
-        st.caption("The same Uniform bounds apply to all four stations.")
-    else:
-        st.caption("Discrete custom processing-time distribution, shared by all stations.")
-        pv = st.text_input("Custom processing values (min)", "1, 2, 4, 6, 8")
-        pp = st.text_input("Custom processing probabilities", "0.1, 0.2, 0.4, 0.2, 0.1")
-        try:
-            processing_custom_values = tuple(float(x.strip()) for x in pv.split(",") if x.strip())
-            processing_custom_probabilities = tuple(float(x.strip()) for x in pp.split(",") if x.strip())
-        except ValueError:
-            st.error("Custom processing values and probabilities must be numeric.")
-            st.stop()
-
-    st.header("Station mean times (Normal mode)")
-    cutting = st.number_input("Cutting mean (min)", 0.1, 120.0, 3.0, 0.5)
-    drilling = st.number_input("Drilling mean (min)", 0.1, 120.0, 4.0, 0.5)
-    assembly = st.number_input("Assembly mean (min)", 0.1, 120.0, 5.0, 0.5)
-    inspection = st.number_input("Inspection mean (min)", 0.1, 120.0, 2.0, 0.5)
-
-    st.header("Reliability and quality")
-    mtbf = st.number_input("Mean time between failures (min)", 1.0, 5000.0, 240.0, 10.0)
-    repair = st.number_input("Mean repair time (min)", 0.1, 500.0, 20.0, 1.0)
-    defects = st.slider("Defect probability (%)", 0, 50, 4, 1) / 100.0
+    station_means = []
+    station_distributions = []
+    station_cvs = []
+    station_uniform_min = []
+    station_uniform_max = []
+    station_custom_values = []
+    station_custom_probabilities = []
+    station_mtbf = []
+    station_repair_mean = []
+    station_defect_probabilities = []
+    st.header("Station-specific settings")
+    mean_defaults = [3.0, 4.0, 5.0, 2.0]
+    for i, station in enumerate(STATIONS):
+        with st.expander(station, expanded=(i == 0)):
+            station_means.append(st.number_input(f"{station} mean processing time (min)", 0.1, 120.0, mean_defaults[i], 0.5, key=f"main_{station}_mean"))
+            kind = st.selectbox(f"{station} processing distribution", ["Normal", "Uniform", "Custom"], key=f"main_{station}_dist")
+            station_distributions.append(kind)
+            cv_value, lo, hi = 0.20, 0.5, 10.0
+            values, probs = (1.0, 2.0, 4.0, 6.0, 8.0), (0.1, 0.2, 0.4, 0.2, 0.1)
+            if kind == "Normal":
+                cv_value = st.slider(f"{station} coefficient of variation", 0.0, 1.5, 0.20, 0.05, key=f"main_{station}_cv")
+            elif kind == "Uniform":
+                lo = st.number_input(f"{station} minimum time (min)", 0.1, 120.0, 0.5, 0.5, key=f"main_{station}_min")
+                hi = st.number_input(f"{station} maximum time (min)", float(lo), 240.0, 10.0, 0.5, key=f"main_{station}_max")
+            else:
+                raw_v = st.text_input(f"{station} custom values (min)", "1, 2, 4, 6, 8", key=f"main_{station}_values")
+                raw_p = st.text_input(f"{station} custom probabilities", "0.1, 0.2, 0.4, 0.2, 0.1", key=f"main_{station}_probs")
+                try:
+                    values = tuple(float(x.strip()) for x in raw_v.split(",") if x.strip())
+                    probs = tuple(float(x.strip()) for x in raw_p.split(",") if x.strip())
+                except ValueError:
+                    st.error(f"{station}: custom values and probabilities must be numeric.")
+                    st.stop()
+            station_cvs.append(cv_value)
+            station_uniform_min.append(lo)
+            station_uniform_max.append(hi)
+            station_custom_values.append(values)
+            station_custom_probabilities.append(probs)
+            st.markdown("**Reliability and quality**")
+            station_mtbf.append(st.number_input(f"{station} MTBF (min)", 1.0, 10000.0, 240.0, 10.0, key=f"main_{station}_mtbf"))
+            station_repair_mean.append(st.number_input(f"{station} mean repair time (min)", 0.1, 2000.0, 20.0, 1.0, key=f"main_{station}_repair"))
+            station_defect_probabilities.append(st.slider(f"{station} defect probability (%)", 0, 100, 4 if i == 3 else 0, 1, key=f"main_{station}_defect") / 100.0)
+    defect_check_mode = st.selectbox("Defect check timing", ["Final inspection only", "After each station"], help="Final inspection only checks at Inspection. After each station checks immediately after every operation.")
 
 cfg = FactoryConfig(
     horizon=float(horizon), arrival_distribution=arrival_distribution,
     arrival_mean=float(arrival_mean), arrival_std=float(arrival_std),
     arrival_min=float(arrival_min), arrival_max=float(arrival_max),
     arrival_custom_values=arrival_custom_values, arrival_custom_probabilities=arrival_custom_probabilities,
-    processing_distribution=processing_distribution, processing_cv=float(cv),
-    processing_min=float(processing_min), processing_max=float(processing_max),
-    processing_custom_values=processing_custom_values,
-    processing_custom_probabilities=processing_custom_probabilities,
-    cutting_mean=float(cutting), drilling_mean=float(drilling), assembly_mean=float(assembly),
-    inspection_mean=float(inspection), mtbf=float(mtbf), repair_mean=float(repair),
-    defect_probability=float(defects), seed=int(seed),
+    cutting_mean=float(station_means[0]), drilling_mean=float(station_means[1]),
+    assembly_mean=float(station_means[2]), inspection_mean=float(station_means[3]),
+    station_distributions=tuple(station_distributions), station_cvs=tuple(station_cvs),
+    station_uniform_min=tuple(station_uniform_min), station_uniform_max=tuple(station_uniform_max),
+    station_custom_values=tuple(station_custom_values), station_custom_probabilities=tuple(station_custom_probabilities),
+    station_mtbf=tuple(station_mtbf), station_repair_mean=tuple(station_repair_mean),
+    defect_check_mode=defect_check_mode, station_defect_probabilities=tuple(station_defect_probabilities),
+    seed=int(seed),
 )
 
 tab1, tab2, tab3, tab4 = st.tabs(["Run & results", "Distribution profiles", "Scenario comparison", "Model explanation"])
