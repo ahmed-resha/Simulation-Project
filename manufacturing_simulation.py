@@ -279,3 +279,48 @@ def compare_factory_scenarios(base: FactoryConfig, scenarios: dict[str, FactoryC
             rows.append({"Scenario": name, "Metric": key, "Mean": float(np.mean(values)),
                          "Std. dev.": float(np.std(values, ddof=1)) if len(values) > 1 else 0.0})
     return pd.DataFrame(rows)
+
+
+
+def compare_factory_configurations(configurations: dict[str, FactoryConfig], replications: int = 30) -> pd.DataFrame:
+    """Compare two or more complete factory configurations using matched replication seeds.
+
+    Returns one row per configuration, including the configured inputs and the
+    replication mean and sample standard deviation for each key performance metric.
+    """
+    if len(configurations) < 2:
+        raise ValueError("Provide at least two factory configurations to compare.")
+    if replications < 2:
+        raise ValueError("Use at least two replications to calculate comparison variability.")
+
+    metric_fields = (
+        "Products arrived", "Products completed", "Products scrapped",
+        "Completion rate (%)", "Average flow time (min)",
+        "Throughput (products/hour)", "WIP at horizon",
+    )
+    input_fields = (
+        "horizon", "arrival_distribution", "arrival_mean", "arrival_std",
+        "arrival_min", "arrival_max", "arrival_custom_values",
+        "arrival_custom_probabilities", "processing_distribution",
+        "processing_cv", "processing_min", "processing_max",
+        "processing_custom_values", "processing_custom_probabilities",
+        "cutting_mean", "drilling_mean", "assembly_mean", "inspection_mean",
+        "mtbf", "repair_mean", "defect_probability",
+    )
+    rows = []
+    seed_base = next(iter(configurations.values())).seed
+    for name, cfg in configurations.items():
+        rep_summaries = []
+        for rep in range(replications):
+            run_cfg = FactoryConfig(**{**cfg.__dict__, "seed": seed_base + rep})
+            _, _, summary = simulate_factory(run_cfg)
+            rep_summaries.append(summary)
+        row = {"Configuration": name}
+        for field in input_fields:
+            row[field.replace("_", " ").title()] = getattr(cfg, field)
+        for metric in metric_fields:
+            values = np.asarray([summary[metric] for summary in rep_summaries], dtype=float)
+            row[f"Mean {metric}"] = float(values.mean())
+            row[f"Std. dev. {metric}"] = float(values.std(ddof=1))
+        rows.append(row)
+    return pd.DataFrame(rows)
