@@ -20,21 +20,22 @@ streamlit run manufacturing_app.py
 - Custom distributions accept comma-separated values and matching probabilities; probabilities are normalized automatically.
 - Each station has its own processing mean, distribution type, and parameters (Normal mean and standard deviation, Uniform bounds, or Custom values and probabilities). Normal samples at or below zero are rejected.
 - Distribution profile charts and probability tables for both random inputs.
-- Independent per-station MTBF and repair-duration distributions: Exponential, positive-truncated Normal, Uniform, or custom discrete values with configurable parameters.
+- Independent per-station MTBF and repair-duration distributions: positive-truncated Normal, Uniform, or custom discrete values with configurable parameters.
 - Independent per-station quality models: Fixed, bounded Normal, Uniform, or custom discrete defect-probability distributions (0–100%), with either final-inspection-only checks or checks after every station.
 - Machine utilization, downtime, failures, average queue lengths, throughput, flow time, WIP, and bottleneck estimates.
 - Event-log and station-statistics CSV exports.
+- An optimal machine-allocation finder that enumerates machine-count combinations and recommends the fewest machines meeting a throughput target.
 - Side-by-side comparison of two independently configurable factory setups, using matched random seeds across repeated replications.
 - Mean and standard deviation for throughput, completed/scrapped products, flow time, completion rate, and work-in-process.
 - Full configuration-input comparison table, selectable performance charts, CSV export, and reproducible random seeds.
 
 ### Model assumptions
-- One machine per station and unlimited intermediate buffers.
+- A configurable number of parallel machines at each station (1–50) sharing an unlimited FIFO input buffer.
 - Inter-arrival intervals are sampled from the selected distribution (Normal, Uniform, or custom discrete PMF).
 - Processing durations are sampled from the selected distribution (Normal, Uniform, or custom discrete PMF).
 - Custom values must be positive; custom probabilities must be non-negative and have a positive sum. The simulator normalizes them before sampling.
 - MTBF and repair durations use the distribution selected independently for each station; Normal durations are sampled conditionally on being positive.
-- A failed operation restarts from the beginning after repair; no partial progress is retained.
+- A failed operation is returned to the front of that station's queue and restarts from the beginning after its machine is repaired.
 - Products failing final inspection are scrapped.
 - No preventive maintenance or shift calendars. Work unfinished at the horizon remains in work-in-process.
 
