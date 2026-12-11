@@ -81,6 +81,19 @@ class ManufacturingSimulationTests(unittest.TestCase):
         _, stations, _ = simulate_factory(cfg)
         self.assertEqual(stations["Machines"].tolist(), [2, 1, 3, 2])
 
+    def test_costs_are_reported_and_scale_with_machine_count(self):
+        cfg = FactoryConfig(horizon=60, arrival_mean=2, arrival_std=0,
+            station_stds=(0, 0, 0, 0), station_mtbf=(100000,) * 4,
+            station_machine_counts=(2, 1, 1, 1),
+            station_machine_purchase_costs=(100, 200, 300, 400),
+            station_working_cost_per_hour=(60, 60, 60, 60),
+            station_repair_cost_per_hour=(120, 120, 120, 120),
+            station_defect_probabilities=(0, 0, 0, 0))
+        _, stations, summary = simulate_factory(cfg)
+        self.assertEqual(stations.loc[0, "Machine purchase cost"], 200)
+        self.assertGreaterEqual(summary["Total operating and capital cost"], 1000)
+        self.assertAlmostEqual(summary["Total operating and capital cost"], stations["Total cost"].sum())
+
     def test_machine_optimizer_finds_smallest_feasible_allocation(self):
         from manufacturing_simulation import find_optimal_machine_counts
         base = FactoryConfig(horizon=60, seed=5, station_mtbf=(100000.0,) * 4)
@@ -90,6 +103,8 @@ class ManufacturingSimulationTests(unittest.TestCase):
         )
         self.assertIsNotNone(recommendation)
         self.assertTrue(recommendation["Target met"])
+        self.assertIn("Mean total cost", results.columns)
+        self.assertEqual(recommendation["Mean total cost"], results.loc[results["Target met"], "Mean total cost"].min())
         self.assertEqual(
             recommendation["Total machines"],
             results.loc[results["Target met"], "Total machines"].min(),
