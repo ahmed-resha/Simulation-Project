@@ -24,7 +24,9 @@ streamlit run manufacturing_app.py
 - Final inspection with configurable defect/scrap probability.
 - Machine utilization, downtime, failures, average queue lengths, throughput, flow time, WIP, and bottleneck estimates.
 - Event-log and station-statistics CSV exports.
-- Replicated scenario comparison and reproducible random seeds.
+- Side-by-side comparison of two independently configurable factory setups, using matched random seeds across repeated replications.
+- Mean and standard deviation for throughput, completed/scrapped products, flow time, completion rate, and work-in-process.
+- Full configuration-input comparison table, selectable performance charts, CSV export, and reproducible random seeds.
 
 ### Model assumptions
 - One machine per station and unlimited intermediate buffers.
@@ -35,6 +37,9 @@ streamlit run manufacturing_app.py
 - A failed operation restarts from the beginning after repair; no partial progress is retained.
 - Products failing final inspection are scrapped.
 - No preventive maintenance or shift calendars. Work unfinished at the horizon remains in work-in-process.
+
+### Configuration comparison
+Open the **Compare configurations** tab to define Configuration A and Configuration B independently. Each setup includes the shift horizon, arrival and processing distributions (including custom values and probabilities), station processing means, machine reliability, and defect probability. Run multiple replications to compare average performance and standard deviations with matched random seeds.
 
 ### Suggested experiments
 1. Compare Normal, Uniform, and custom inter-arrival times while keeping other parameters fixed.
