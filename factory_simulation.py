@@ -386,14 +386,17 @@ def simulate_factory(cfg: FactoryConfig) -> tuple[pd.DataFrame, pd.DataFrame, di
 
 def find_optimal_machine_counts(
     base: FactoryConfig, target_throughput: float, available_budget: float,
-    max_machines_per_stage: int | None = None, replications: int = 5,
+    available_hourly_budget: float, max_machines_per_stage: int | None = None,
+    replications: int = 5,
 ) -> tuple[pd.DataFrame, dict[str, Any] | None]:
-    """Find the least-cost machine allocation that fits the machine-purchase budget."""
+    """Find the least-cost allocation meeting throughput and both budget limits."""
     from itertools import product
     if target_throughput <= 0:
         raise ValueError("Target throughput must be positive.")
     if not np.isfinite(available_budget) or available_budget < sum(base.station_machine_purchase_costs):
-        raise ValueError("Available budget must cover at least one machine at every station.")
+        raise ValueError("Available purchase budget must cover at least one machine at every station.")
+    if not np.isfinite(available_hourly_budget) or available_hourly_budget < 0:
+        raise ValueError("Available hourly manufacturing budget must be finite and non-negative.")
     if replications < 1:
         raise ValueError("At least one replication is required.")
     if max_machines_per_stage is None:
@@ -403,11 +406,11 @@ def find_optimal_machine_counts(
         raise ValueError("Available budget is too low to allocate machines.")
     candidates = []
     seed = base.seed
+    hours = base.horizon / 60.0
     for allocation in product(range(1, max_machines_per_stage + 1), repeat=len(STATIONS)):
         purchase_cost = float(sum(n * cost for n, cost in zip(allocation, base.station_machine_purchase_costs)))
         if purchase_cost > available_budget:
             continue
-        total = sum(allocation)
         outcomes = []
         for rep in range(replications):
             run_cfg = FactoryConfig(**{**base.__dict__, "station_machine_counts": tuple(allocation),
@@ -417,21 +420,29 @@ def find_optimal_machine_counts(
         throughput = np.asarray([x["Throughput (products/hour)"] for x in outcomes], dtype=float)
         mean = float(throughput.mean())
         sd = float(throughput.std(ddof=1)) if replications > 1 else 0.0
-        avg_cost = float(np.mean([x["Total operating and capital cost"] for x in outcomes]))
+        avg_working_cost = float(np.mean([x["Working cost"] for x in outcomes]))
+        avg_repair_cost = float(np.mean([x["Repair cost"] for x in outcomes]))
+        hourly_operating_cost = (avg_working_cost + avg_repair_cost) / hours
+        avg_cost = purchase_cost + avg_working_cost + avg_repair_cost
         candidates.append({"Cutting machines": allocation[0], "Drilling machines": allocation[1],
                            "Assembly machines": allocation[2], "Inspection machines": allocation[3],
-                           "Total machines": total, "Machine purchase cost": purchase_cost,
+                           "Total machines": sum(allocation), "Machine purchase cost": purchase_cost,
+                           "Mean working cost": avg_working_cost, "Mean repair cost": avg_repair_cost,
+                           "Working + repair cost per hour": hourly_operating_cost,
                            "Mean throughput (products/hour)": mean, "Mean total cost": avg_cost,
-                           "Std. dev. throughput": sd, "Target met": mean >= target_throughput})
+                           "Std. dev. throughput": sd, "Target met": mean >= target_throughput,
+                           "Purchase budget met": purchase_cost <= available_budget,
+                           "Hourly budget met": hourly_operating_cost <= available_hourly_budget,
+                           "All constraints met": mean >= target_throughput and hourly_operating_cost <= available_hourly_budget})
     results = pd.DataFrame(candidates)
     if results.empty:
         return results, None
-    feasible = results[results["Target met"]].sort_values(
+    feasible = results[results["All constraints met"]].sort_values(
         ["Mean total cost", "Machine purchase cost", "Total machines", "Std. dev. throughput",
          "Mean throughput (products/hour)"],
         ascending=[True, True, True, True, False])
     if feasible.empty:
-        return results.sort_values(["Mean throughput (products/hour)", "Mean total cost"],
+        return results.sort_values(["Mean throughput (products/hour)", "Working + repair cost per hour"],
                                    ascending=[False, True]).reset_index(drop=True), None
     recommendation = feasible.iloc[0].to_dict()
     return results.sort_values(["Mean total cost", "Machine purchase cost", "Total machines",
