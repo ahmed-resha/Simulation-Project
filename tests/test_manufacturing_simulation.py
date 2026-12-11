@@ -1,6 +1,10 @@
 import unittest
 
-from manufacturing_simulation import FactoryConfig, STATIONS, simulate_factory
+import numpy as np
+
+from manufacturing_simulation import (
+    FactoryConfig, STATIONS, sample_distribution, simulate_factory,
+)
 
 
 class ManufacturingSimulationTests(unittest.TestCase):
@@ -29,6 +33,36 @@ class ManufacturingSimulationTests(unittest.TestCase):
     def test_zero_defect_probability_has_no_scrap(self):
         _, _, summary = simulate_factory(FactoryConfig(horizon=300, defect_probability=0, seed=9))
         self.assertEqual(summary["Products scrapped"], 0)
+
+    def test_custom_distribution_is_sampled_according_to_pmf(self):
+        rng = np.random.default_rng(123)
+        draws = [
+            sample_distribution(rng, "Custom", 1, 0, 1, 2, (1.0, 3.0), (0.25, 0.75), "test")
+            for _ in range(4000)
+        ]
+        self.assertGreater(np.mean(np.asarray(draws) == 3.0), 0.70)
+        self.assertTrue(set(draws).issubset({1.0, 3.0}))
+
+    def test_uniform_and_custom_inputs_run(self):
+        uniform = FactoryConfig(horizon=120, arrival_distribution="Uniform",
+                                arrival_min=2, arrival_max=5,
+                                processing_distribution="Uniform",
+                                processing_min=1, processing_max=4)
+        custom = FactoryConfig(horizon=120, arrival_distribution="Custom",
+                               arrival_custom_values=(2, 4),
+                               arrival_custom_probabilities=(1, 3),
+                               processing_distribution="Custom",
+                               processing_custom_values=(1, 3, 5),
+                               processing_custom_probabilities=(2, 5, 3))
+        self.assertGreater(simulate_factory(uniform)[2]["Products arrived"], 0)
+        self.assertGreater(simulate_factory(custom)[2]["Products arrived"], 0)
+
+    def test_bad_custom_distribution_is_rejected(self):
+        cfg = FactoryConfig(arrival_distribution="Custom",
+                            arrival_custom_values=(1, 2),
+                            arrival_custom_probabilities=(0, 0))
+        with self.assertRaises(ValueError):
+            simulate_factory(cfg)
 
 
 if __name__ == "__main__":
