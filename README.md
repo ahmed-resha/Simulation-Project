@@ -1,14 +1,62 @@
-# SmartStock — Inventory Management Simulator
+# Simulation Project
 
-A Python/Streamlit course project for simulating a stochastic warehouse inventory system.
+This repository contains two simulation course applications built with Python and Streamlit.
 
-## Run locally
+## 1. FactoryFlow — Smart Manufacturing Production Line
+
+A discrete-event simulation of a four-stage manufacturing line:
+
+**Cutting → Drilling → Assembly → Inspection**
+
+### Run FactoryFlow
+```bash
+pip install -r requirements.txt
+streamlit run manufacturing_app.py
+```
+
+### Features
+- Event-driven product arrivals and FIFO queues at each station.
+- Stochastic processing times with configurable means and variability.
+- Machine breakdowns, repair times, and interrupted-operation restart.
+- Final inspection with configurable defect/scrap probability.
+- Machine utilization, downtime, failures, average queue lengths, throughput, flow time, WIP, and bottleneck estimates.
+- Event-log and station-statistics CSV exports.
+- Replicated scenario comparison: baseline, lower arrival pressure, improved reliability, and faster drilling.
+- Reproducible random seeds.
+
+### Model assumptions
+- One machine per station and unlimited intermediate buffers.
+- Exponential inter-arrival times (Poisson arrivals).
+- Positive Normal processing durations, controlled by a coefficient of variation.
+- Exponential time-to-failure and repair durations.
+- A failed operation restarts from the beginning after repair; no partial progress is retained.
+- Products failing final inspection are scrapped.
+- No preventive maintenance or shift calendars. Work unfinished at the horizon remains in work-in-process.
+
+### Suggested experiments
+1. Reduce the mean inter-arrival time to increase production pressure and observe queue growth.
+2. Increase drilling time to create a bottleneck, then reduce it and compare throughput.
+3. Increase MTBF or reduce repair time to measure the impact of reliability improvements.
+4. Increase processing-time variability while keeping means fixed.
+5. Change the defect probability and observe good output versus scrap.
+
+### Tests
+Run the simulation-engine tests with:
+```bash
+python -m unittest discover -s tests -v
+```
+
+## 2. SmartStock — Inventory Management Simulator
+
+The original inventory simulation remains available in `app.py`.
+
+### Run SmartStock
 ```bash
 pip install -r requirements.txt
 streamlit run app.py
 ```
 
-## Features
+### Features
 - Interactive stochastic inventory simulation.
 - Normal or Uniform probability distributions for daily customer demand.
 - Normal or Uniform probability distributions for supplier lead time.
@@ -19,43 +67,5 @@ streamlit run app.py
 - Ordering, delivery, holding, shortage, and expiry costs.
 - CSV export of daily results and policy-comparison results.
 
-## Random input distributions
-
-Only Normal and Uniform distributions are available for both random inputs.
-
-### Daily demand
-| Distribution | Parameters | Sampling behavior |
-|---|---|---|
-| Normal | Mean μ, standard deviation σ | Rounded to a whole unit; negative values clipped to zero |
-| Uniform | Minimum, maximum | Discrete uniform integer demand, inclusive of both limits |
-
-### Supplier lead time
-| Distribution | Parameters | Sampling behavior |
-|---|---|---|
-| Normal | Mean μ, standard deviation σ | Rounded to whole days; negative values clipped to zero |
-| Uniform | Minimum, maximum | Discrete uniform integer number of days, inclusive of both limits |
-
-## Inventory model
-- Single-product warehouse and daily time steps.
-- Demand and lead time are sampled independently from their selected distributions.
-- Periodic review every N days; order-up-to target M.
-- Inventory position includes on-hand stock and outstanding orders to avoid duplicate ordering.
-- Lost-sales model: unmet demand is not backordered.
-- FIFO stock aging and optional expiry.
-- Total cost = ordering + delivery + holding + shortage + expiry costs.
-
-## Suggested validation experiments
-1. Compare Normal and Uniform demand with similar average values.
-2. Compare Normal and Uniform lead time with similar means.
-3. Increase Normal demand standard deviation while keeping its mean fixed.
-4. Widen Uniform demand or lead-time ranges and observe service-level changes.
-5. Disable expiry, then enable a short shelf life.
-6. Increase M or reduce N and observe the service-level/cost trade-off.
-
 ## Dependencies
 See `requirements.txt` for Streamlit, NumPy, pandas, and Plotly.
-
-
-## Distribution plots
-
-Plots use integer-valued probability masses rather than automatic continuous histogram bins. The theoretical probabilities match the simulator's transformation: Normal draws are rounded to integers and clipped at zero; Uniform draws are discrete integers with inclusive endpoints. Observed frequencies come from the current simulation run and may differ from theoretical probabilities, especially for short runs.
