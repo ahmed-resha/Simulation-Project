@@ -48,7 +48,7 @@ class FactoryConfig:
     station_mtbf_uniform_max: tuple[float, ...] = (360.0,) * 4
     station_mtbf_custom_values: tuple[tuple[float, ...], ...] = ((120.0, 240.0, 360.0),) * 4
     station_mtbf_custom_probabilities: tuple[tuple[float, ...], ...] = ((0.25, 0.5, 0.25),) * 4
-    station_repair_distributions: tuple[str, ...] = ("Exponential",) * 4
+    station_repair_distributions: tuple[str, ...] = ("Normal",) * 4
     station_repair_stds: tuple[float, ...] = (5.0,) * 4
     station_repair_uniform_min: tuple[float, ...] = (10.0,) * 4
     station_repair_uniform_max: tuple[float, ...] = (30.0,) * 4
