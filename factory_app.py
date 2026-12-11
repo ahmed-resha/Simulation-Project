@@ -217,7 +217,7 @@ with tab1:
     st.metric("Total machine, working, and repair cost", f"{summary['Total operating and capital cost']:,.2f}")
     st.dataframe(stations[["Station", "Machines", "Machine purchase cost", "Working cost", "Repair cost", "Total cost"]], hide_index=True, use_container_width=True)
     st.subheader("Optimal machine allocation")
-    st.write("Searches machine allocations that fit the available machine-purchase budget. The optimizer recommends the lowest-cost allocation that meets the throughput target.")
+    st.write("Searches allocations that fit both the machine-purchase budget and hourly manufacturing budget (working + repair costs), while meeting target throughput.")
     opt1, opt2, opt3 = st.columns(3)
     with opt1:
         target_throughput = st.number_input("Target throughput (products/hour)", 1.0, 10000.0, max(1.0, float(summary["Throughput (products/hour)"])), 1.0, key="factory_opt_target")
@@ -231,14 +231,14 @@ with tab1:
             help="Maximum total purchase cost for the selected machines. Working and repair costs are included when ranking feasible allocations, but do not consume this purchase budget.",
         )
     with opt3:
-        st.metric("Minimum budget required", f"{sum(cfg.station_machine_purchase_costs):,.0f}")
+        available_hourly_budget = st.number_input("Available manufacturing budget per hour (working + repair)", min_value=0.0, value=float((summary["Working cost"] + summary["Repair cost"]) / (cfg.horizon / 60.0)), step=10.0, key="factory_opt_hourly_budget", help="Maximum average working and repair cost per simulated hour. Machine purchases use the separate purchase budget.")
     opt_reps = st.slider("Optimizer replications per allocation", 1, 20, 3, 1, key="factory_opt_reps")
     if st.button("Find optimal machine allocation", type="primary", key="factory_find_optimal"):
         with st.spinner("Evaluating machine-count combinations..."):
             try:
                 opt_results, recommendation = find_optimal_machine_counts(
                     cfg, float(target_throughput), float(available_budget),
-                    replications=int(opt_reps))
+                    float(available_hourly_budget), replications=int(opt_reps))
                 st.session_state["factory_machine_optimizer_results"] = opt_results
                 st.session_state["factory_machine_optimizer_recommendation"] = recommendation
             except ValueError as exc:
