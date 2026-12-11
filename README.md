@@ -16,28 +16,31 @@ streamlit run manufacturing_app.py
 
 ### Features
 - Event-driven product arrivals and FIFO queues at each station.
-- Stochastic processing times with configurable means and variability.
+- Configurable Normal, Uniform, or custom discrete probability distributions for product inter-arrival times and processing durations.
+- Custom distributions accept comma-separated values and matching probabilities; probabilities are normalized automatically.
+- Normal processing uses station-specific means and a configurable coefficient of variation; Normal samples at or below zero are rejected.
+- Distribution profile charts and probability tables for both random inputs.
 - Machine breakdowns, repair times, and interrupted-operation restart.
 - Final inspection with configurable defect/scrap probability.
 - Machine utilization, downtime, failures, average queue lengths, throughput, flow time, WIP, and bottleneck estimates.
 - Event-log and station-statistics CSV exports.
-- Replicated scenario comparison: baseline, lower arrival pressure, improved reliability, and faster drilling.
-- Reproducible random seeds.
+- Replicated scenario comparison and reproducible random seeds.
 
 ### Model assumptions
 - One machine per station and unlimited intermediate buffers.
-- Exponential inter-arrival times (Poisson arrivals).
-- Positive Normal processing durations, controlled by a coefficient of variation.
-- Exponential time-to-failure and repair durations.
+- Inter-arrival intervals are sampled from the selected distribution (Normal, Uniform, or custom discrete PMF).
+- Processing durations are sampled from the selected distribution (Normal, Uniform, or custom discrete PMF).
+- Custom values must be positive; custom probabilities must be non-negative and have a positive sum. The simulator normalizes them before sampling.
+- Machine time-to-failure and repair durations are exponentially distributed.
 - A failed operation restarts from the beginning after repair; no partial progress is retained.
 - Products failing final inspection are scrapped.
 - No preventive maintenance or shift calendars. Work unfinished at the horizon remains in work-in-process.
 
 ### Suggested experiments
-1. Reduce the mean inter-arrival time to increase production pressure and observe queue growth.
-2. Increase drilling time to create a bottleneck, then reduce it and compare throughput.
-3. Increase MTBF or reduce repair time to measure the impact of reliability improvements.
-4. Increase processing-time variability while keeping means fixed.
+1. Compare Normal, Uniform, and custom inter-arrival times while keeping other parameters fixed.
+2. Compare Normal, Uniform, and custom processing-time distributions.
+3. Use a custom distribution with a high probability of long processing times to study queue growth.
+4. Increase MTBF or reduce repair time to measure the impact of reliability improvements.
 5. Change the defect probability and observe good output versus scrap.
 
 ### Tests
