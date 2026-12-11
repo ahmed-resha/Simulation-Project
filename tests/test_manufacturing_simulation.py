@@ -65,5 +65,26 @@ class ManufacturingSimulationTests(unittest.TestCase):
             simulate_factory(cfg)
 
 
+    def test_two_configuration_comparison_returns_means_and_standard_deviations(self):
+        from manufacturing_simulation import compare_factory_configurations
+        configurations = {
+            "A": FactoryConfig(horizon=90, seed=10),
+            "B": FactoryConfig(horizon=90, cutting_mean=2.0, seed=999),
+        }
+        result = compare_factory_configurations(configurations, replications=3)
+        self.assertEqual(result["Configuration"].tolist(), ["A", "B"])
+        self.assertIn("Mean Products completed", result.columns)
+        self.assertIn("Std. dev. Throughput (products/hour)", result.columns)
+        self.assertIn("Cutting Mean", result.columns)
+        self.assertTrue((result["Std. dev. Products completed"] >= 0).all())
+
+    def test_comparison_requires_two_configurations_and_two_replications(self):
+        from manufacturing_simulation import compare_factory_configurations
+        with self.assertRaises(ValueError):
+            compare_factory_configurations({"Only one": FactoryConfig()}, replications=3)
+        with self.assertRaises(ValueError):
+            compare_factory_configurations({"A": FactoryConfig(), "B": FactoryConfig()}, replications=1)
+
+
 if __name__ == "__main__":
     unittest.main()
