@@ -42,6 +42,9 @@ class FactoryConfig:
     defect_check_mode: str = "Final inspection only"
     station_defect_probabilities: tuple[float, ...] = (0.0, 0.0, 0.0, 0.04)
     station_machine_counts: tuple[int, ...] = (1, 1, 1, 1)
+    station_machine_purchase_costs: tuple[float, ...] = (5000.0, 6000.0, 8000.0, 4000.0)
+    station_working_cost_per_hour: tuple[float, ...] = (25.0, 30.0, 35.0, 20.0)
+    station_repair_cost_per_hour: tuple[float, ...] = (40.0, 45.0, 50.0, 35.0)
     station_mtbf_distributions: tuple[str, ...] = ("Normal",) * 4
     station_mtbf_stds: tuple[float, ...] = (60.0,) * 4
     station_mtbf_uniform_min: tuple[float, ...] = (120.0,) * 4
@@ -189,12 +192,15 @@ def simulate_factory(cfg: FactoryConfig) -> tuple[pd.DataFrame, pd.DataFrame, di
     if cfg.horizon <= 0:
         raise ValueError("Horizon must be positive.")
     means = [cfg.cutting_mean, cfg.drilling_mean, cfg.assembly_mean, cfg.inspection_mean]
-    if any(len(getattr(cfg, name)) != 4 for name in ("station_distributions", "station_stds", "station_uniform_min", "station_uniform_max", "station_custom_values", "station_custom_probabilities", "station_mtbf", "station_repair_mean", "station_defect_probabilities", "station_mtbf_distributions", "station_mtbf_stds", "station_mtbf_uniform_min", "station_mtbf_uniform_max", "station_mtbf_custom_values", "station_mtbf_custom_probabilities", "station_repair_distributions", "station_repair_stds", "station_repair_uniform_min", "station_repair_uniform_max", "station_repair_custom_values", "station_repair_custom_probabilities", "station_defect_distributions", "station_defect_stds", "station_defect_uniform_min", "station_defect_uniform_max", "station_defect_custom_values", "station_defect_custom_probabilities", "station_machine_counts")):
+    if any(len(getattr(cfg, name)) != 4 for name in ("station_distributions", "station_stds", "station_uniform_min", "station_uniform_max", "station_custom_values", "station_custom_probabilities", "station_mtbf", "station_repair_mean", "station_defect_probabilities", "station_mtbf_distributions", "station_mtbf_stds", "station_mtbf_uniform_min", "station_mtbf_uniform_max", "station_mtbf_custom_values", "station_mtbf_custom_probabilities", "station_repair_distributions", "station_repair_stds", "station_repair_uniform_min", "station_repair_uniform_max", "station_repair_custom_values", "station_repair_custom_probabilities", "station_defect_distributions", "station_defect_stds", "station_defect_uniform_min", "station_defect_uniform_max", "station_defect_custom_values", "station_defect_custom_probabilities", "station_machine_counts", "station_machine_purchase_costs", "station_working_cost_per_hour", "station_repair_cost_per_hour")):
         raise ValueError("Provide independent settings for all four stations.")
     if any(x <= 0 for x in means) or any(x <= 0 for x in cfg.station_mtbf) or any(x <= 0 for x in cfg.station_repair_mean):
         raise ValueError("Processing means, MTBF, and repair means must be positive.")
     if any(not isinstance(n, (int, np.integer)) or n < 1 or n > 50 for n in cfg.station_machine_counts):
         raise ValueError("Each stage must have between 1 and 50 machines.")
+    cost_inputs = cfg.station_machine_purchase_costs + cfg.station_working_cost_per_hour + cfg.station_repair_cost_per_hour
+    if any(not np.isfinite(c) or c < 0 for c in cost_inputs):
+        raise ValueError("Machine, working, and repair costs must be finite and non-negative.")
     if cfg.defect_check_mode not in ("After each station", "Final inspection only"):
         raise ValueError("Choose After each station or Final inspection only for defect checks.")
     if any(not 0 <= p <= 1 for p in cfg.station_defect_probabilities) or not 0 <= cfg.defect_probability <= 1:
@@ -353,7 +359,14 @@ def simulate_factory(cfg: FactoryConfig) -> tuple[pd.DataFrame, pd.DataFrame, di
         failures_total = sum(m["failures"] for m in stage_machines)
         operations_total = sum(m["completed"] for m in stage_machines)
         count = len(stage_machines)
+        machine_cost = count * cfg.station_machine_purchase_costs[i]
+        working_cost = (busy_total / 60.0) * cfg.station_working_cost_per_hour[i]
+        repair_cost = (down_total / 60.0) * cfg.station_repair_cost_per_hour[i]
         station_rows.append({"Station": name, "Machines": count,
+                             "Machine purchase cost": machine_cost,
+                             "Working cost": working_cost,
+                             "Repair cost": repair_cost,
+                             "Total cost": machine_cost + working_cost + repair_cost,
                              "Utilization (%)": min(100.0, busy_total / (cfg.horizon * count) * 100.0),
                              "Downtime (min)": min(cfg.horizon * count, down_total),
                              "Failures": failures_total, "Completed operations": operations_total,
@@ -366,6 +379,10 @@ def simulate_factory(cfg: FactoryConfig) -> tuple[pd.DataFrame, pd.DataFrame, di
         "WIP at horizon": len(products),
         "Throughput (products/hour)": completed / (cfg.horizon / 60.0),
         "Bottleneck station": str(station_df.sort_values("Average queue length", ascending=False).iloc[0]["Station"]),
+        "Machine purchase cost": float(station_df["Machine purchase cost"].sum()),
+        "Working cost": float(station_df["Working cost"].sum()),
+        "Repair cost": float(station_df["Repair cost"].sum()),
+        "Total operating and capital cost": float(station_df["Total cost"].sum()),
     }
     return pd.DataFrame(timeline).sort_values("Time").reset_index(drop=True), station_df, summary
 
@@ -374,7 +391,7 @@ def find_optimal_machine_counts(
     base: FactoryConfig, target_throughput: float, max_total_machines: int = 12,
     max_machines_per_stage: int = 6, replications: int = 5,
 ) -> tuple[pd.DataFrame, dict[str, Any] | None]:
-    """Enumerate feasible machine allocations and return the minimum-cost target-meeting design."""
+    """Find the least-cost machine allocation that meets the throughput target."""
     from itertools import product
     if target_throughput <= 0:
         raise ValueError("Target throughput must be positive.")
@@ -395,24 +412,26 @@ def find_optimal_machine_counts(
         throughput = np.asarray([x["Throughput (products/hour)"] for x in outcomes], dtype=float)
         mean = float(throughput.mean())
         sd = float(throughput.std(ddof=1)) if replications > 1 else 0.0
+        avg_cost = float(np.mean([x["Total operating and capital cost"] for x in outcomes]))
         candidates.append({"Cutting machines": allocation[0], "Drilling machines": allocation[1],
                            "Assembly machines": allocation[2], "Inspection machines": allocation[3],
                            "Total machines": total, "Mean throughput (products/hour)": mean,
+                           "Mean total cost": avg_cost,
                            "Std. dev. throughput": sd, "Target met": mean >= target_throughput})
     results = pd.DataFrame(candidates)
     if results.empty:
         return results, None
     feasible = results[results["Target met"]].sort_values(
-        ["Total machines", "Std. dev. throughput", "Mean throughput (products/hour)"],
-        ascending=[True, True, False])
+        ["Mean total cost", "Total machines", "Std. dev. throughput", "Mean throughput (products/hour)"],
+        ascending=[True, True, True, False])
     if feasible.empty:
         best = results.sort_values(["Mean throughput (products/hour)", "Total machines"],
                                    ascending=[False, True]).iloc[0].to_dict()
         return results.sort_values(["Total machines", "Mean throughput (products/hour)"],
                                    ascending=[True, False]).reset_index(drop=True), None
     recommendation = feasible.iloc[0].to_dict()
-    return results.sort_values(["Total machines", "Mean throughput (products/hour)"],
-                               ascending=[True, False]).reset_index(drop=True), recommendation
+    return results.sort_values(["Mean total cost", "Total machines", "Mean throughput (products/hour)"],
+                               ascending=[True, True, False]).reset_index(drop=True), recommendation
 
 
 def compare_factory_scenarios(base: FactoryConfig, scenarios: dict[str, FactoryConfig], replications: int = 20) -> pd.DataFrame:
@@ -460,7 +479,7 @@ def compare_factory_configurations(configurations: dict[str, FactoryConfig], rep
         "mtbf", "repair_mean", "defect_probability", "station_distributions", "station_stds",
         "station_uniform_min", "station_uniform_max", "station_custom_values",
         "station_custom_probabilities", "station_mtbf", "station_repair_mean",
-        "defect_check_mode", "station_defect_probabilities", "station_machine_counts", "station_mtbf_distributions", "station_mtbf_stds", "station_mtbf_uniform_min", "station_mtbf_uniform_max", "station_mtbf_custom_values", "station_mtbf_custom_probabilities", "station_repair_distributions", "station_repair_stds", "station_repair_uniform_min", "station_repair_uniform_max", "station_repair_custom_values", "station_repair_custom_probabilities", "station_defect_distributions", "station_defect_stds", "station_defect_uniform_min", "station_defect_uniform_max", "station_defect_custom_values", "station_defect_custom_probabilities",
+        "defect_check_mode", "station_defect_probabilities", "station_machine_counts", "station_mtbf_distributions", "station_mtbf_stds", "station_mtbf_uniform_min", "station_mtbf_uniform_max", "station_mtbf_custom_values", "station_mtbf_custom_probabilities", "station_repair_distributions", "station_repair_stds", "station_repair_uniform_min", "station_repair_uniform_max", "station_repair_custom_values", "station_repair_custom_probabilities", "station_defect_distributions", "station_defect_stds", "station_defect_uniform_min", "station_defect_uniform_max", "station_defect_custom_values", "station_defect_custom_probabilities", "station_machine_purchase_costs", "station_working_cost_per_hour", "station_repair_cost_per_hour",
     )
     rows = []
     seed_base = next(iter(configurations.values())).seed
