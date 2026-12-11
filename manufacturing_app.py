@@ -8,15 +8,16 @@ from manufacturing_simulation import (
     distribution_profile, simulate_factory,
 )
 
-st.set_page_config(page_title="FactoryFlow | Production Line Simulator", page_icon="🏭", layout="wide")
-st.title("FactoryFlow")
+st.set_page_config(page_title="SmartFactory | Production Line Simulator", page_icon="🏭", layout="wide")
+st.title("SmartFactory")
 st.caption("Discrete-event smart manufacturing production line simulator")
 st.markdown("Model a four-stage factory, investigate machine breakdowns, identify bottlenecks, and compare operational scenarios.")
 
 with st.sidebar:
+    st.header("Simulation settings")
+    seed = st.number_input("Random seed", 0, 999999, 42, key="factory_seed")
     st.header("Simulation horizon")
     horizon = st.slider("Shift duration (minutes)", 60, 1440, 480, 30)
-    seed = st.number_input("Random seed", 0, 999999, 42)
 
     st.header("Arrival-time distribution")
     arrival_distribution = st.selectbox("Distribution for time between product arrivals", ["Normal", "Uniform", "Custom"], key="arrival_dist")
@@ -417,7 +418,7 @@ Let \(N_a\) be products that arrive by the horizon, \(N_g\) good products comple
 \text{Completion rate}(\%)=100\times\frac{N_g}{N_a}
 \]
 
-**Flow time for good product }j**
+**Flow time for good product j**
 
 \[
 F_j=t_{j,\text{good completion}}-t_{j,\text{arrival}}
