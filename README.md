@@ -18,7 +18,7 @@ streamlit run manufacturing_app.py
 - Event-driven product arrivals and FIFO queues at each station.
 - Configurable Normal, Uniform, or custom discrete probability distributions for inter-arrival times and each station's processing durations.
 - Custom distributions accept comma-separated values and matching probabilities; probabilities are normalized automatically.
-- Each station has its own processing mean, distribution type, and parameters (Normal CV, Uniform bounds, or Custom values and probabilities). Normal samples at or below zero are rejected.
+- Each station has its own processing mean, distribution type, and parameters (Normal mean and standard deviation, Uniform bounds, or Custom values and probabilities). Normal samples at or below zero are rejected.
 - Distribution profile charts and probability tables for both random inputs.
 - Independent MTBF and mean repair-time settings for every station; failures interrupt operations, which restart after repair.
 - Station-specific defect probabilities, with either final-inspection-only checks or checks after every station (immediate scrap).
