@@ -19,6 +19,7 @@ with st.sidebar:
 
     st.header("Customer demand distribution")
     demand_dist = st.selectbox("Demand distribution", ["Normal", "Uniform", "Custom"])
+    demand_custom_values, demand_custom_probabilities = (5, 10, 15, 20), (0.1, 0.4, 0.4, 0.1)
     if demand_dist == "Normal":
         demand_mean = st.number_input("Demand mean (units/day)", 0.0, 1000.0, 10.0, 0.5)
         demand_std = st.number_input("Demand standard deviation", 0.0, 500.0, 3.0, 0.5)
@@ -44,6 +45,7 @@ with st.sidebar:
 
     st.header("Supplier lead-time distribution")
     lead_dist = st.selectbox("Lead-time distribution", ["Normal", "Uniform", "Custom"])
+    lead_custom_values, lead_custom_probabilities = (1, 2, 3, 4, 5), (0.1, 0.2, 0.4, 0.2, 0.1)
     if lead_dist == "Normal":
         lead_mean = st.number_input("Lead-time mean (days)", 0.0, 365.0, 3.0, 0.5)
         lead_std = st.number_input("Lead-time standard deviation (days)", 0.0, 100.0, 1.0, 0.5)
