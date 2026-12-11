@@ -20,11 +20,12 @@ streamlit run manufacturing_app.py
 - Custom distributions accept comma-separated values and matching probabilities; probabilities are normalized automatically.
 - Each station has its own processing mean, distribution type, and parameters (Normal mean and standard deviation, Uniform bounds, or Custom values and probabilities). Normal samples at or below zero are rejected.
 - Distribution profile charts and probability tables for both random inputs.
-- Independent per-station MTBF and repair-duration distributions: positive-truncated Normal, Uniform, or custom discrete values with configurable parameters.
+- Independent per-station MTBF and repair-duration distributions: positive-truncated Normal, Uniform, or custom discrete values with configurable parameters (Exponential is not available).
 - Independent per-station quality models: Fixed, bounded Normal, Uniform, or custom discrete defect-probability distributions (0–100%), with either final-inspection-only checks or checks after every station.
 - Machine utilization, downtime, failures, average queue lengths, throughput, flow time, WIP, and bottleneck estimates.
 - Event-log and station-statistics CSV exports.
-- An optimal machine-allocation finder that enumerates machine-count combinations and recommends the fewest machines meeting a throughput target.
+- Configurable parallel machine counts (1–50) for each stage.
+- An optimal machine-allocation finder that enumerates machine-count combinations and recommends the fewest machines meeting a throughput target; ties are resolved using throughput variability and then mean throughput.
 - Side-by-side comparison of two independently configurable factory setups, using matched random seeds across repeated replications.
 - Mean and standard deviation for throughput, completed/scrapped products, flow time, completion rate, and work-in-process.
 - Full configuration-input comparison table, selectable performance charts, CSV export, and reproducible random seeds.
@@ -46,7 +47,7 @@ Open the **Configuration comparison** tab to define Configuration A and Configur
 1. Compare Normal, Uniform, and custom inter-arrival times while keeping other parameters fixed.
 2. Compare Normal, Uniform, and custom processing-time distributions.
 3. Use a custom distribution with a high probability of long processing times to study queue growth.
-4. Compare Exponential, Normal, Uniform, and custom distributions for MTBF and repair duration at each station.
+4. Compare Normal, Uniform, and custom distributions for MTBF and repair duration at each station.
 5. Change each station's defect-probability distribution and observe good output versus scrap.
 
 ### Tests
