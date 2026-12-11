@@ -16,11 +16,15 @@ class Config:
     demand_std: float = 3.0
     demand_min: int = 2
     demand_max: int = 18
+    demand_custom_values: Tuple[int, ...] = (5, 10, 15, 20)
+    demand_custom_probabilities: Tuple[float, ...] = (0.1, 0.4, 0.4, 0.1)
     lead_time_distribution: str = "Uniform"
     lead_time_mean: float = 3.0
     lead_time_std: float = 1.0
     lead_time_min: int = 1
     lead_time_max: int = 5
+    lead_time_custom_values: Tuple[int, ...] = (1, 2, 3, 4, 5)
+    lead_time_custom_probabilities: Tuple[float, ...] = (0.1, 0.2, 0.4, 0.2, 0.1)
     ordering_cost: float = 40.0
     delivery_cost: float = 15.0
     holding_cost_per_unit_day: float = 0.15
@@ -30,41 +34,62 @@ class Config:
     seed: int = 42
 
 
-def _sample_integer(rng, distribution, mean, std, minimum, maximum, label):
+def _validate_custom(values, probabilities, label):
+    if len(values) == 0 or len(values) != len(probabilities):
+        raise ValueError(f"{label}: enter the same non-zero number of values and probabilities.")
+    if any(not np.isfinite(v) or int(v) != v or v < 0 for v in values):
+        raise ValueError(f"{label}: custom values must be non-negative whole numbers.")
+    if any(not np.isfinite(p) or p < 0 for p in probabilities) or sum(probabilities) <= 0:
+        raise ValueError(f"{label}: probabilities must be non-negative and have a positive sum.")
+
+
+def _sample_integer(rng, distribution, mean, std, minimum, maximum,
+                    custom_values, custom_probabilities, label):
     dist = distribution.lower()
     if dist == "normal":
         value = round(rng.normal(mean, max(0.0, std)))
     elif dist == "uniform":
-        low = max(0, int(minimum))
-        high = max(low, int(maximum))
+        low, high = int(minimum), int(maximum)
+        if low < 0 or high < low:
+            raise ValueError(f"{label}: Uniform minimum must be non-negative and maximum >= minimum.")
         value = rng.integers(low, high + 1)
+    elif dist == "custom":
+        _validate_custom(custom_values, custom_probabilities, label)
+        probabilities = np.asarray(custom_probabilities, dtype=float)
+        probabilities /= probabilities.sum()
+        value = rng.choice(np.asarray(custom_values, dtype=int), p=probabilities)
     else:
-        raise ValueError(f"{label} distribution must be Normal or Uniform.")
+        raise ValueError(f"{label} distribution must be Normal, Uniform, or Custom.")
     return max(0, int(value))
 
 
 def sample_demand(rng: np.random.Generator, cfg: Config) -> int:
     return _sample_integer(rng, cfg.demand_distribution, cfg.demand_mean,
-        cfg.demand_std, cfg.demand_min, cfg.demand_max, "Demand")
+        cfg.demand_std, cfg.demand_min, cfg.demand_max,
+        cfg.demand_custom_values, cfg.demand_custom_probabilities, "Demand")
 
 
 def sample_lead_time(rng: np.random.Generator, cfg: Config) -> int:
     return _sample_integer(rng, cfg.lead_time_distribution, cfg.lead_time_mean,
-        cfg.lead_time_std, cfg.lead_time_min, cfg.lead_time_max, "Lead-time")
-
+        cfg.lead_time_std, cfg.lead_time_min, cfg.lead_time_max,
+        cfg.lead_time_custom_values, cfg.lead_time_custom_probabilities, "Lead-time")
 
 
 def distribution_profile(distribution: str, mean: float, std: float,
-                         minimum: int, maximum: int) -> pd.DataFrame:
-    """Exact PMF after applying the simulator's integer sampling rules."""
+                         minimum: int, maximum: int,
+                         custom_values=(), custom_probabilities=()) -> pd.DataFrame:
+    """Exact discrete PMF after applying the simulator's integer sampling rules."""
     dist = distribution.lower()
     if dist == "uniform":
-        low, high = max(0, int(minimum)), max(0, int(maximum))
-        high = max(low, high)
+        low, high = int(minimum), int(maximum)
+        if low < 0 or high < low:
+            raise ValueError("Uniform minimum must be non-negative and maximum >= minimum.")
         values = np.arange(low, high + 1, dtype=int)
         probabilities = np.full(len(values), 1.0 / len(values))
     elif dist == "normal":
-        if std <= 0:
+        if std < 0:
+            raise ValueError("Normal standard deviation cannot be negative.")
+        if std == 0:
             values = np.array([max(0, int(round(mean)))], dtype=int)
             probabilities = np.array([1.0])
         else:
@@ -76,11 +101,22 @@ def distribution_profile(distribution: str, mean: float, std: float,
             for k in values[1:]:
                 probabilities[k] = normal.cdf(k + 0.5) - normal.cdf(k - 0.5)
             probabilities /= probabilities.sum()
+    elif dist == "custom":
+        _validate_custom(custom_values, custom_probabilities, "Custom distribution")
+        values = np.asarray(custom_values, dtype=int)
+        probabilities = np.asarray(custom_probabilities, dtype=float)
+        probabilities /= probabilities.sum()
     else:
-        raise ValueError("Distribution must be Normal or Uniform.")
+        raise ValueError("Distribution must be Normal, Uniform, or Custom.")
     return pd.DataFrame({"Value": values, "Theoretical probability": probabilities})
 
+
 def simulate(config: Config) -> Tuple[pd.DataFrame, Dict]:
+    # Validate custom inputs before consuming random numbers.
+    if config.demand_distribution.lower() == "custom":
+        _validate_custom(config.demand_custom_values, config.demand_custom_probabilities, "Demand")
+    if config.lead_time_distribution.lower() == "custom":
+        _validate_custom(config.lead_time_custom_values, config.lead_time_custom_probabilities, "Lead-time")
     rng = np.random.default_rng(config.seed)
     batches: List[List[int]] = []
     if config.initial_stock > 0:
