@@ -78,6 +78,57 @@ class ManufacturingSimulationTests(unittest.TestCase):
         self.assertIn("Cutting Mean", result.columns)
         self.assertTrue((result["Std. dev. Products completed"] >= 0).all())
 
+
+    def test_after_each_station_defect_mode_scraps_at_first_station(self):
+        cfg = FactoryConfig(
+            horizon=90, arrival_mean=2, arrival_std=0,
+            station_distributions=("Normal",) * 4,
+            station_cvs=(0, 0, 0, 0),
+            station_mtbf=(100000,) * 4,
+            station_repair_mean=(1,) * 4,
+            defect_check_mode="After each station",
+            station_defect_probabilities=(1.0, 0.0, 0.0, 0.0),
+            seed=12,
+        )
+        timeline, _, summary = simulate_factory(cfg)
+        self.assertGreater(summary["Products scrapped"], 0)
+        scraps = timeline[timeline["Event"] == "Scrapped"]
+        self.assertTrue((scraps["Station"] == "Cutting").all())
+        self.assertFalse((timeline["Event"] == "Finished").any())
+
+    def test_final_inspection_mode_ignores_upstream_defect_probabilities(self):
+        cfg = FactoryConfig(
+            horizon=90, arrival_mean=2, arrival_std=0,
+            station_cvs=(0, 0, 0, 0),
+            station_mtbf=(100000,) * 4,
+            station_repair_mean=(1,) * 4,
+            defect_check_mode="Final inspection only",
+            station_defect_probabilities=(1.0, 1.0, 1.0, 0.0),
+            seed=12,
+        )
+        timeline, _, summary = simulate_factory(cfg)
+        self.assertEqual(summary["Products scrapped"], 0)
+        self.assertGreater(summary["Products completed"], 0)
+        self.assertFalse((timeline["Event"] == "Scrapped").any())
+
+    def test_station_custom_distributions_are_independent(self):
+        cfg = FactoryConfig(
+            horizon=60, arrival_mean=2, arrival_std=0,
+            station_distributions=("Custom", "Uniform", "Normal", "Normal"),
+            station_custom_values=((2.0,), (1.0, 2.0), (1.0,), (1.0,)),
+            station_custom_probabilities=((1.0,), (1.0, 1.0), (1.0,), (1.0,)),
+            station_uniform_min=(0.5, 1.0, 0.5, 0.5),
+            station_uniform_max=(10.0, 2.0, 10.0, 10.0),
+            station_cvs=(0.0, 0.0, 0.0, 0.0),
+            station_mtbf=(100000,) * 4,
+            station_repair_mean=(1,) * 4,
+            station_defect_probabilities=(0.0,) * 4,
+        )
+        timeline, _, summary = simulate_factory(cfg)
+        self.assertGreater(summary["Products arrived"], 0)
+        started = timeline[timeline["Event"] == "Started"]
+        self.assertEqual(set(started["Station"]), set(STATIONS))
+
     def test_comparison_requires_two_configurations_and_two_replications(self):
         from manufacturing_simulation import compare_factory_configurations
         with self.assertRaises(ValueError):
