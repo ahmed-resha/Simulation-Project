@@ -111,7 +111,7 @@ with tab1:
     except ValueError as exc:
         st.error(str(exc))
         st.stop()
-    st.subheader("Factory performance")
+    st.subheader("Performance overview")
     metrics = [("Good products", f"{summary['Products completed']:,}"),
                ("Throughput", f"{summary['Throughput (products/hour)']:.1f}/hr"),
                ("Average flow time", f"{summary['Average flow time (min)']:.1f} min"),
@@ -120,7 +120,7 @@ with tab1:
     for col, (label, value) in zip(cols, metrics):
         col.metric(label, value)
 
-    st.subheader("Production line")
+    st.subheader("System details")
     st.caption("Products move in FIFO order through each station. The timeline records arrivals, operation starts/completions, breakdowns, repairs and final inspection outcomes.")
     stage_cols = st.columns(4)
     for col, station in zip(stage_cols, STATIONS):
@@ -285,7 +285,7 @@ with tab3:
 
     if "factory_two_config_results" in st.session_state:
         result = st.session_state["factory_two_config_results"]
-        st.subheader("Full configuration inputs and average results")
+        st.subheader("Configuration inputs and average results")
         st.dataframe(result, use_container_width=True, hide_index=True)
         metric_options = [
             "Products completed", "Products arrived", "Products scrapped",
