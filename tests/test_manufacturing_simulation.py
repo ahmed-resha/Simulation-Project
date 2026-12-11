@@ -3,7 +3,7 @@ import unittest
 import numpy as np
 
 from manufacturing_simulation import (
-    FactoryConfig, STATIONS, sample_distribution, simulate_factory,
+    FactoryConfig, STATIONS, sample_distribution, sample_reliability_distribution, simulate_factory,
 )
 
 
@@ -34,6 +34,36 @@ class ManufacturingSimulationTests(unittest.TestCase):
         _, _, summary = simulate_factory(FactoryConfig(horizon=300, defect_probability=0, seed=9))
         self.assertEqual(summary["Products scrapped"], 0)
 
+    def test_reliability_custom_distribution_is_sampled(self):
+        rng = np.random.default_rng(44)
+        draws = [sample_reliability_distribution(rng, 'Custom', 0.0, 0.0, 0.0, 1.0, (0.01, 0.05), (0.2, 0.8), 'defect', bounded_probability=True) for _ in range(1000)]
+        self.assertGreater(np.mean(np.asarray(draws) == 0.05), 0.7)
+        self.assertTrue(set(draws).issubset({0.01, 0.05}))
+
+    def test_reliability_uniform_and_fixed_quality_distributions(self):
+        rng = np.random.default_rng(8)
+        duration = sample_reliability_distribution(rng, 'Uniform', 10.0, 1.0, 5.0, 15.0, (), (), 'repair')
+        defect = sample_reliability_distribution(rng, 'Fixed', 0.07, 0.0, 0.0, 1.0, (), (), 'quality', bounded_probability=True)
+        self.assertGreaterEqual(duration, 5.0)
+        self.assertLessEqual(duration, 15.0)
+        self.assertEqual(defect, 0.07)
+
+    def test_station_reliability_and_quality_distributions_run(self):
+        cfg = FactoryConfig(horizon=120, seed=23,
+            station_mtbf_distributions=('Uniform', 'Normal', 'Custom', 'Exponential'),
+            station_mtbf_uniform_min=(100.0, 1.0, 1.0, 1.0), station_mtbf_uniform_max=(200.0, 200.0, 200.0, 200.0),
+            station_mtbf_stds=(10.0,) * 4, station_mtbf_custom_values=((100.0, 200.0),) * 4,
+            station_mtbf_custom_probabilities=((0.5, 0.5),) * 4,
+            station_repair_distributions=('Uniform', 'Normal', 'Custom', 'Exponential'),
+            station_repair_uniform_min=(1.0,) * 4, station_repair_uniform_max=(5.0,) * 4,
+            station_repair_stds=(1.0,) * 4, station_repair_custom_values=((1.0, 3.0),) * 4,
+            station_repair_custom_probabilities=((0.5, 0.5),) * 4, defect_check_mode='After each station',
+            station_defect_distributions=('Fixed', 'Uniform', 'Normal', 'Custom'),
+            station_defect_probabilities=(0.01, 0.02, 0.03, 0.04), station_defect_uniform_min=(0.0,) * 4,
+            station_defect_uniform_max=(0.1,) * 4, station_defect_stds=(0.01,) * 4,
+            station_defect_custom_values=((0.0, 0.1),) * 4, station_defect_custom_probabilities=((0.5, 0.5),) * 4)
+        _, _, summary = simulate_factory(cfg)
+        self.assertGreater(summary['Products arrived'], 0)
     def test_custom_distribution_is_sampled_according_to_pmf(self):
         rng = np.random.default_rng(123)
         draws = [
