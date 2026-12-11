@@ -41,6 +41,24 @@ class FactoryConfig:
     station_repair_mean: tuple[float, ...] = (20.0,) * 4
     defect_check_mode: str = "Final inspection only"
     station_defect_probabilities: tuple[float, ...] = (0.0, 0.0, 0.0, 0.04)
+    station_mtbf_distributions: tuple[str, ...] = ("Exponential",) * 4
+    station_mtbf_stds: tuple[float, ...] = (60.0,) * 4
+    station_mtbf_uniform_min: tuple[float, ...] = (120.0,) * 4
+    station_mtbf_uniform_max: tuple[float, ...] = (360.0,) * 4
+    station_mtbf_custom_values: tuple[tuple[float, ...], ...] = ((120.0, 240.0, 360.0),) * 4
+    station_mtbf_custom_probabilities: tuple[tuple[float, ...], ...] = ((0.25, 0.5, 0.25),) * 4
+    station_repair_distributions: tuple[str, ...] = ("Exponential",) * 4
+    station_repair_stds: tuple[float, ...] = (5.0,) * 4
+    station_repair_uniform_min: tuple[float, ...] = (10.0,) * 4
+    station_repair_uniform_max: tuple[float, ...] = (30.0,) * 4
+    station_repair_custom_values: tuple[tuple[float, ...], ...] = ((10.0, 20.0, 30.0),) * 4
+    station_repair_custom_probabilities: tuple[tuple[float, ...], ...] = ((0.25, 0.5, 0.25),) * 4
+    station_defect_distributions: tuple[str, ...] = ("Fixed",) * 4
+    station_defect_stds: tuple[float, ...] = (0.01,) * 4
+    station_defect_uniform_min: tuple[float, ...] = (0.0,) * 4
+    station_defect_uniform_max: tuple[float, ...] = (0.08,) * 4
+    station_defect_custom_values: tuple[tuple[float, ...], ...] = ((0.0, 0.04, 0.08),) * 4
+    station_defect_custom_probabilities: tuple[tuple[float, ...], ...] = ((0.25, 0.5, 0.25),) * 4
     seed: int = 42
 
 
@@ -92,6 +110,49 @@ def sample_distribution(
     raise ValueError(f"{label}: choose Normal, Uniform, or Custom.")
 
 
+
+def sample_reliability_distribution(
+    rng: np.random.Generator, distribution: str, mean: float, std: float,
+    minimum: float, maximum: float, custom_values: tuple[float, ...],
+    custom_probabilities: tuple[float, ...], label: str, bounded_probability: bool = False,
+) -> float:
+    """Sample a station failure interval, repair duration, or defect probability."""
+    kind = distribution.strip().lower()
+    if kind == "exponential":
+        if mean <= 0:
+            raise ValueError(f"{label}: mean must be positive.")
+        return max(1e-6, float(rng.exponential(mean)))
+    if kind == "fixed":
+        if not bounded_probability or not 0 <= mean <= 1:
+            raise ValueError(f"{label}: fixed probability must be between 0 and 1.")
+        return float(mean)
+    if kind == "normal":
+        if std < 0:
+            raise ValueError(f"{label}: standard deviation cannot be negative.")
+        if bounded_probability and not 0 <= mean <= 1:
+            raise ValueError(f"{label}: Normal mean must be between 0 and 1.")
+        for _ in range(1000):
+            value = float(rng.normal(mean, std))
+            if (0 <= value <= 1) if bounded_probability else (value > 0):
+                return value
+        return float(mean) if bounded_probability else max(1e-6, float(mean))
+    if kind == "uniform":
+        lower, upper = (minimum, maximum)
+        if upper < lower or (lower < 0 if bounded_probability else lower <= 0) or (bounded_probability and upper > 1):
+            raise ValueError(f"{label}: invalid Uniform bounds.")
+        return float(rng.uniform(lower, upper))
+    if kind == "custom":
+        if not custom_values or len(custom_values) != len(custom_probabilities):
+            raise ValueError(f"{label}: provide matching non-empty custom values and probabilities.")
+        if any((v < 0 if bounded_probability else v <= 0) or (bounded_probability and v > 1) for v in custom_values):
+            raise ValueError(f"{label}: custom values are outside the allowed range.")
+        weights = np.asarray(custom_probabilities, dtype=float)
+        if np.any(weights < 0) or not np.isfinite(weights).all() or weights.sum() <= 0:
+            raise ValueError(f"{label}: probabilities must be non-negative with a positive sum.")
+        return float(rng.choice(np.asarray(custom_values, dtype=float), p=weights / weights.sum()))
+    raise ValueError(f"{label}: unsupported distribution type '{distribution}'.")
+
+
 def distribution_profile(
     distribution: str,
     mean: float,
@@ -131,7 +192,7 @@ def simulate_factory(cfg: FactoryConfig) -> tuple[pd.DataFrame, pd.DataFrame, di
     if cfg.horizon <= 0:
         raise ValueError("Horizon must be positive.")
     means = [cfg.cutting_mean, cfg.drilling_mean, cfg.assembly_mean, cfg.inspection_mean]
-    if len(cfg.station_distributions) != 4 or len(cfg.station_stds) != 4 or len(cfg.station_uniform_min) != 4 or len(cfg.station_uniform_max) != 4 or len(cfg.station_custom_values) != 4 or len(cfg.station_custom_probabilities) != 4 or len(cfg.station_mtbf) != 4 or len(cfg.station_repair_mean) != 4 or len(cfg.station_defect_probabilities) != 4:
+    if any(len(getattr(cfg, name)) != 4 for name in ("station_distributions", "station_stds", "station_uniform_min", "station_uniform_max", "station_custom_values", "station_custom_probabilities", "station_mtbf", "station_repair_mean", "station_defect_probabilities", "station_mtbf_distributions", "station_mtbf_stds", "station_mtbf_uniform_min", "station_mtbf_uniform_max", "station_mtbf_custom_values", "station_mtbf_custom_probabilities", "station_repair_distributions", "station_repair_stds", "station_repair_uniform_min", "station_repair_uniform_max", "station_repair_custom_values", "station_repair_custom_probabilities", "station_defect_distributions", "station_defect_stds", "station_defect_uniform_min", "station_defect_uniform_max", "station_defect_custom_values", "station_defect_custom_probabilities")):
         raise ValueError("Provide independent settings for all four stations.")
     if any(x <= 0 for x in means) or any(x <= 0 for x in cfg.station_mtbf) or any(x <= 0 for x in cfg.station_repair_mean):
         raise ValueError("Processing means, MTBF, and repair means must be positive.")
@@ -191,7 +252,8 @@ def simulate_factory(cfg: FactoryConfig) -> tuple[pd.DataFrame, pd.DataFrame, di
         machine["operation_id"] += 1
         op_id = machine["operation_id"]
         schedule(now + duration, "finish", {"station": i, "product": pid, "duration": duration, "operation_id": op_id})
-        schedule(now + float(rng.exponential(cfg.station_mtbf[i])), "failure", {"station": i, "operation_id": op_id})
+        mtbf = sample_reliability_distribution(rng, cfg.station_mtbf_distributions[i], cfg.station_mtbf[i], cfg.station_mtbf_stds[i], cfg.station_mtbf_uniform_min[i], cfg.station_mtbf_uniform_max[i], cfg.station_mtbf_custom_values[i], cfg.station_mtbf_custom_probabilities[i], f"{STATIONS[i]} MTBF")
+        schedule(now + mtbf, "failure", {"station": i, "operation_id": op_id})
         timeline.append({"Time": now, "Event": "Started", "Station": STATIONS[i], "Product": pid})
 
     schedule(sample_arrival_interval(), "arrival", {})
@@ -224,9 +286,7 @@ def simulate_factory(cfg: FactoryConfig) -> tuple[pd.DataFrame, pd.DataFrame, di
             machine["completed"] += 1
             timeline.append({"Time": now, "Event": "Completed", "Station": STATIONS[i], "Product": pid})
             check_here = cfg.defect_check_mode == "After each station" or i == len(STATIONS) - 1
-            defect_probability = cfg.station_defect_probabilities[i]
-            if cfg.defect_check_mode == "Final inspection only" and i == len(STATIONS) - 1 and cfg.station_defect_probabilities == (0.0, 0.0, 0.0, 0.04):
-                defect_probability = cfg.defect_probability
+            defect_probability = sample_reliability_distribution(rng, cfg.station_defect_distributions[i], cfg.station_defect_probabilities[i], cfg.station_defect_stds[i], cfg.station_defect_uniform_min[i], cfg.station_defect_uniform_max[i], cfg.station_defect_custom_values[i], cfg.station_defect_custom_probabilities[i], f"{STATIONS[i]} defect probability", bounded_probability=True) if check_here else 0.0
             is_defective = check_here and rng.random() < defect_probability
             if is_defective:
                 scrapped += 1
@@ -251,7 +311,7 @@ def simulate_factory(cfg: FactoryConfig) -> tuple[pd.DataFrame, pd.DataFrame, di
                 machine["failures"] += 1
                 if machine["last_start"] is not None:
                     machine["busy_time"] += max(0.0, now - machine["last_start"])
-                repair = float(rng.exponential(cfg.station_repair_mean[i]))
+                repair = sample_reliability_distribution(rng, cfg.station_repair_distributions[i], cfg.station_repair_mean[i], cfg.station_repair_stds[i], cfg.station_repair_uniform_min[i], cfg.station_repair_uniform_max[i], cfg.station_repair_custom_values[i], cfg.station_repair_custom_probabilities[i], f"{STATIONS[i]} repair duration")
                 schedule(now + repair, "repair", {"station": i, "repair": repair})
                 timeline.append({"Time": now, "Event": "Breakdown", "Station": STATIONS[i], "Product": None})
 
@@ -329,7 +389,7 @@ def compare_factory_configurations(configurations: dict[str, FactoryConfig], rep
         "mtbf", "repair_mean", "defect_probability", "station_distributions", "station_stds",
         "station_uniform_min", "station_uniform_max", "station_custom_values",
         "station_custom_probabilities", "station_mtbf", "station_repair_mean",
-        "defect_check_mode", "station_defect_probabilities",
+        "defect_check_mode", "station_defect_probabilities", "station_mtbf_distributions", "station_mtbf_stds", "station_mtbf_uniform_min", "station_mtbf_uniform_max", "station_mtbf_custom_values", "station_mtbf_custom_probabilities", "station_repair_distributions", "station_repair_stds", "station_repair_uniform_min", "station_repair_uniform_max", "station_repair_custom_values", "station_repair_custom_probabilities", "station_defect_distributions", "station_defect_stds", "station_defect_uniform_min", "station_defect_uniform_max", "station_defect_custom_values", "station_defect_custom_probabilities",
     )
     rows = []
     seed_base = next(iter(configurations.values())).seed
