@@ -12,6 +12,7 @@ st.markdown("Explore how probability distributions for customer demand and suppl
 
 with st.sidebar:
     st.header("Simulation settings")
+    seed = st.number_input("Random seed", 0, 999999, 42, key="stock_seed")
     days = st.slider("Simulation horizon (days)", 30, 365, 180, 15)
     initial_stock = st.number_input("Initial inventory (units)", 0, 10000, 100, 10)
     target = st.number_input("Target inventory level M", 1, 20000, 120, 5)
@@ -76,7 +77,6 @@ with st.sidebar:
     c_short = st.number_input("Shortage cost / unit", 0.0, 10000.0, 8.0, 1.0)
     c_expiry = st.number_input("Expiry cost / unit", 0.0, 10000.0, 2.0, 0.5)
     shelf = st.number_input("Shelf life (days; 0 disables expiry)", 0, 365, 60, 5)
-    seed = st.number_input("Random seed", 0, 999999, 42)
 
 cfg = Config(
     days=int(days), initial_stock=int(initial_stock), target_level=int(target),
