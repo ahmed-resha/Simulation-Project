@@ -157,9 +157,6 @@ with tab2:
     try:
         arrival_profile = distribution_profile(cfg.arrival_distribution, cfg.arrival_mean, cfg.arrival_std,
             cfg.arrival_min, cfg.arrival_max, cfg.arrival_custom_values, cfg.arrival_custom_probabilities, "Arrival interval")
-        processing_profile = distribution_profile(cfg.processing_distribution, cfg.cutting_mean,
-            cfg.cutting_mean * cfg.processing_cv, cfg.processing_min, cfg.processing_max,
-            cfg.processing_custom_values, cfg.processing_custom_probabilities, "Processing time")
         left, right = st.columns(2)
         with left:
             st.markdown(f"**Inter-arrival time — {cfg.arrival_distribution}**")
@@ -168,11 +165,17 @@ with tab2:
             st.plotly_chart(fig, use_container_width=True)
             st.dataframe(arrival_profile, hide_index=True, use_container_width=True)
         with right:
-            st.markdown(f"**Processing time — {cfg.processing_distribution}**")
-            y = "Probability" if "Probability" in processing_profile else ("Probability mass" if "Probability mass" in processing_profile else "Probability density")
-            fig = px.bar(processing_profile, x="Value", y=y) if cfg.processing_distribution == "Custom" else px.line(processing_profile, x="Value", y=y)
-            st.plotly_chart(fig, use_container_width=True)
-            st.dataframe(processing_profile, hide_index=True, use_container_width=True)
+            st.markdown("**Station-specific processing profiles**")
+            means = [cfg.cutting_mean, cfg.drilling_mean, cfg.assembly_mean, cfg.inspection_mean]
+            for i, station in enumerate(STATIONS):
+                profile = distribution_profile(cfg.station_distributions[i], means[i], means[i] * cfg.station_cvs[i],
+                    cfg.station_uniform_min[i], cfg.station_uniform_max[i], cfg.station_custom_values[i],
+                    cfg.station_custom_probabilities[i], f"{station} processing time")
+                st.markdown(f"**{station} — {cfg.station_distributions[i]}**")
+                y = "Probability" if "Probability" in profile else ("Probability mass" if "Probability mass" in profile else "Probability density")
+                fig = px.bar(profile, x="Value", y=y) if cfg.station_distributions[i] == "Custom" else px.line(profile, x="Value", y=y)
+                st.plotly_chart(fig, use_container_width=True)
+
     except ValueError as exc:
         st.error(str(exc))
 
@@ -251,9 +254,6 @@ with tab3:
                 arrival_distribution=p_arrival_dist, arrival_mean=float(p_arrival_mean), arrival_std=float(p_arrival_std),
                 arrival_min=float(p_arrival_min), arrival_max=float(p_arrival_max),
                 arrival_custom_values=tuple(p_arrival_values), arrival_custom_probabilities=tuple(p_arrival_probs),
-                processing_distribution=p_processing_dist, processing_cv=float(p_cv),
-                processing_min=float(p_processing_min), processing_max=float(p_processing_max),
-                processing_custom_values=tuple(p_processing_values), processing_custom_probabilities=tuple(p_processing_probs),
                 cutting_mean=float(p_means[0]), drilling_mean=float(p_means[1]), assembly_mean=float(p_means[2]),
                 inspection_mean=float(p_means[3]), station_distributions=tuple(p_dists), station_cvs=tuple(p_cvs),
                 station_uniform_min=tuple(p_mins), station_uniform_max=tuple(p_maxs),
@@ -267,7 +267,7 @@ with tab3:
         **cfg.__dict__,
         "arrival_mean": cfg.arrival_mean * 0.9,
         "drilling_mean": max(0.1, cfg.drilling_mean * 0.9),
-        "mtbf": cfg.mtbf * 1.2,
+        "station_mtbf": tuple(x * 1.2 for x in cfg.station_mtbf),
     })
     config_b = factory_config_editor("Configuration B", "B", config_b_defaults)
     reps_compare = st.slider("Replications per configuration", 5, 100, 30, 5, key="factory_compare_reps")
