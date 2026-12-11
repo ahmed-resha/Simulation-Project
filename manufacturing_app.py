@@ -331,7 +331,7 @@ The simulator repeatedly samples from the Normal distribution until a positive v
 
 \[
 \mu_i=\text{configured station mean},\qquad
-\sigma_i=\mu_i\,CV
+\sigma_i=\mu_i\,CV_i
 \]
 
 where each station has its own coefficient of variation, \(CV_i\).
@@ -360,11 +360,11 @@ Each station has its own MTBF and mean repair duration. Time between failures an
 
 \[
 T_f\sim\operatorname{Exp}(\lambda_f),\qquad
-\lambda_f=\frac{1}{MTBF}
+\lambda_{f,i}=\frac{1}{MTBF_i}
 \]
 \[
 T_r\sim\operatorname{Exp}(\lambda_r),\qquad
-\lambda_r=\frac{1}{\text{Mean repair time}}
+\lambda_{r,i}=\frac{1}{\text{Mean repair time}_i}
 \]
 
 Their probability density and mean are:
@@ -381,8 +381,8 @@ A failure interrupts an active operation. The operation restarts from the beginn
 Defect checks can run after every station (scrapping defective products immediately) or only once after the Inspection station. At each checked station, a product is scrapped with that station’s configured defect probability. The probability of a good pass is \(p_d\), otherwise it is counted as good output:
 
 \[
-P(\text{scrap})=p_d,\qquad
-P(\text{good})=1-p_d
+P(\text{scrap at }i)=p_{d,i},\qquad
+P(\text{pass at }i)=1-p_{d,i}
 \]
 
 A separate random draw is made for each inspected product.
