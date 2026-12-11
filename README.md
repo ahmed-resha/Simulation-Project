@@ -51,18 +51,19 @@ python -m unittest discover -s tests -v
 
 ## 2. SmartStock — Inventory Management Simulator
 
-The original inventory simulation remains available in `app.py`.
+The inventory simulation is available in `stock_app.py`, with its model in `stock_simulation.py`.
 
 ### Run SmartStock
 ```bash
 pip install -r requirements.txt
-streamlit run app.py
+streamlit run stock_app.py
 ```
 
 ### Features
 - Interactive stochastic inventory simulation.
-- Normal or Uniform probability distributions for daily customer demand.
-- Normal or Uniform probability distributions for supplier lead time.
+- Normal, Uniform, or custom discrete probability distributions for daily customer demand.
+- Normal, Uniform, or custom discrete probability distributions for supplier lead time.
+- Custom distributions accept comma-separated non-negative integer values and matching probabilities; probabilities are normalized automatically.
 - Distribution plots comparing observed simulation frequencies with theoretical probability masses.
 - Periodic-review order-up-to policy with target level M and review interval N.
 - Repeated policy comparison subject to a service-level target.
