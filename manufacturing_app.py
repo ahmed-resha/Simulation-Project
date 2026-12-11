@@ -13,6 +13,56 @@ st.title("SmartFactory")
 st.caption("Discrete-event smart manufacturing production line simulator")
 st.markdown("Model a four-stage factory, investigate machine breakdowns, identify bottlenecks, and compare operational scenarios.")
 
+def reliability_quality_editor(station, prefix, defaults, i):
+    out = {}
+    specs = [
+        ("mtbf", "MTBF", defaults.station_mtbf[i], defaults.station_mtbf_distributions[i], defaults.station_mtbf_stds[i], defaults.station_mtbf_uniform_min[i], defaults.station_mtbf_uniform_max[i], defaults.station_mtbf_custom_values[i], defaults.station_mtbf_custom_probabilities[i], ["Exponential", "Normal", "Uniform", "Custom"], False),
+        ("repair", "Repair duration", defaults.station_repair_mean[i], defaults.station_repair_distributions[i], defaults.station_repair_stds[i], defaults.station_repair_uniform_min[i], defaults.station_repair_uniform_max[i], defaults.station_repair_custom_values[i], defaults.station_repair_custom_probabilities[i], ["Exponential", "Normal", "Uniform", "Custom"], False),
+        ("defect", "Defect probability", defaults.station_defect_probabilities[i], defaults.station_defect_distributions[i], defaults.station_defect_stds[i], defaults.station_defect_uniform_min[i], defaults.station_defect_uniform_max[i], defaults.station_defect_custom_values[i], defaults.station_defect_custom_probabilities[i], ["Fixed", "Normal", "Uniform", "Custom"], True),
+    ]
+    for key, label, mean, default, std, lo, hi, vals, probs, options, probability in specs:
+        st.markdown("**" + label + "**")
+        kind = st.selectbox(station + " " + label + " distribution", options, index=options.index(default), key=prefix + "_" + station + "_" + key + "_kind")
+        out[key + "_distribution"] = kind
+        scale = 100.0 if probability else 1.0
+        if kind in ("Exponential", "Fixed"):
+            v = st.number_input(station + " " + ("fixed probability (%)" if probability else "mean (min)"), 0.0 if probability else 0.001, 100.0 if probability else 10000.0, float(mean * scale), 0.5, key=prefix + "_" + station + "_" + key + "_mean")
+            out[key + "_mean"] = v / scale
+        elif kind == "Normal":
+            m = st.number_input(station + " " + label + " mean" + (" (%)" if probability else " (min)"), 0.0, 100.0 if probability else 10000.0, float(mean * scale), 0.5, key=prefix + "_" + station + "_" + key + "_m")
+            d = st.number_input(station + " " + label + " standard deviation" + (" (percentage points)" if probability else " (min)"), 0.0, 100.0 if probability else 10000.0, float(std * scale), 0.1, key=prefix + "_" + station + "_" + key + "_sd")
+            out[key + "_mean"], out[key + "_std"] = m / scale, d / scale
+        elif kind == "Uniform":
+            a = st.number_input(station + " " + label + " minimum" + (" (%)" if probability else " (min)"), 0.0 if probability else 0.001, 100.0 if probability else 10000.0, float(lo * scale), 0.5, key=prefix + "_" + station + "_" + key + "_lo")
+            b = st.number_input(station + " " + label + " maximum" + (" (%)" if probability else " (min)"), float(a), 100.0 if probability else 20000.0, float(max(lo, hi) * scale), 0.5, key=prefix + "_" + station + "_" + key + "_hi")
+            out[key + "_mean"], out[key + "_min"], out[key + "_max"] = float(mean), a / scale, b / scale
+        else:
+            rv = st.text_input(station + " " + label + " custom values" + (" (%)" if probability else " (min)"), ", ".join(str(v * scale) for v in vals), key=prefix + "_" + station + "_" + key + "_vals")
+            rp = st.text_input(station + " " + label + " custom weights", ", ".join(map(str, probs)), key=prefix + "_" + station + "_" + key + "_weights")
+            try:
+                out[key + "_values"] = tuple(float(x.strip()) / scale for x in rv.split(",") if x.strip())
+                out[key + "_probabilities"] = tuple(float(x.strip()) for x in rp.split(",") if x.strip())
+            except ValueError:
+                st.error("Custom values and weights must be numeric.")
+                st.stop()
+            out[key + "_mean"] = float(mean)
+    return out
+
+
+def reliability_quality_config_kwargs(records):
+    groups = {"mtbf": ("station_mtbf_distributions", "station_mtbf", "station_mtbf_stds", "station_mtbf_uniform_min", "station_mtbf_uniform_max", "station_mtbf_custom_values", "station_mtbf_custom_probabilities"), "repair": ("station_repair_distributions", "station_repair_mean", "station_repair_stds", "station_repair_uniform_min", "station_repair_uniform_max", "station_repair_custom_values", "station_repair_custom_probabilities"), "defect": ("station_defect_distributions", "station_defect_probabilities", "station_defect_stds", "station_defect_uniform_min", "station_defect_uniform_max", "station_defect_custom_values", "station_defect_custom_probabilities")}
+    result = {}
+    for key, names in groups.items():
+        result[names[0]] = tuple(r[key + "_distribution"] for r in records)
+        result[names[1]] = tuple(r[key + "_mean"] for r in records)
+        result[names[2]] = tuple(r.get(key + "_std", 0.01 if key == "defect" else 5.0) for r in records)
+        result[names[3]] = tuple(r.get(key + "_min", 0.0 if key == "defect" else 10.0) for r in records)
+        result[names[4]] = tuple(r.get(key + "_max", 1.0 if key == "defect" else 30.0) for r in records)
+        result[names[5]] = tuple(r.get(key + "_values", (0.0, 0.04, 0.08) if key == "defect" else (10.0, 20.0, 30.0)) for r in records)
+        result[names[6]] = tuple(r.get(key + "_probabilities", (0.25, 0.5, 0.25)) for r in records)
+    return result
+
+
 with st.sidebar:
     st.header("Simulation settings")
     seed = st.number_input("Random seed", 0, 999999, 42, key="factory_seed")
