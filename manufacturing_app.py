@@ -17,7 +17,7 @@ def reliability_quality_editor(station, prefix, defaults, i):
     out = {}
     specs = [
         ("mtbf", "MTBF", defaults.station_mtbf[i], defaults.station_mtbf_distributions[i], defaults.station_mtbf_stds[i], defaults.station_mtbf_uniform_min[i], defaults.station_mtbf_uniform_max[i], defaults.station_mtbf_custom_values[i], defaults.station_mtbf_custom_probabilities[i], ["Normal", "Uniform", "Custom"], False),
-        ("repair", "Repair duration", defaults.station_repair_mean[i], defaults.station_repair_distributions[i], defaults.station_repair_stds[i], defaults.station_repair_uniform_min[i], defaults.station_repair_uniform_max[i], defaults.station_repair_custom_values[i], defaults.station_repair_custom_probabilities[i], ["Exponential", "Normal", "Uniform", "Custom"], False),
+        ("repair", "Repair duration", defaults.station_repair_mean[i], defaults.station_repair_distributions[i], defaults.station_repair_stds[i], defaults.station_repair_uniform_min[i], defaults.station_repair_uniform_max[i], defaults.station_repair_custom_values[i], defaults.station_repair_custom_probabilities[i], ["Normal", "Uniform", "Custom"], False),
         ("defect", "Defect probability", defaults.station_defect_probabilities[i], defaults.station_defect_distributions[i], defaults.station_defect_stds[i], defaults.station_defect_uniform_min[i], defaults.station_defect_uniform_max[i], defaults.station_defect_custom_values[i], defaults.station_defect_custom_probabilities[i], ["Fixed", "Normal", "Uniform", "Custom"], True),
     ]
     for key, label, mean, default, std, lo, hi, vals, probs, options, probability in specs:
