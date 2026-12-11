@@ -132,7 +132,7 @@ with tab1:
         cost_fig = px.pie(cost_data, names="Cost component", values="Cost", title="Total cost breakdown", hole=0.35)
         st.plotly_chart(cost_fig, use_container_width=True)
 
-    st.subheader("Detailed performance")
+    st.subheader("System details")
     left, right = st.columns(2)
     with left:
         st.dataframe(pd.DataFrame({"Metric": list(summary.keys()), "Value": list(summary.values())}), use_container_width=True, hide_index=True)
@@ -324,7 +324,7 @@ with tab3:
 
     if "two_policy_results" in st.session_state:
         result = st.session_state["two_policy_results"]
-        st.subheader("Full policy inputs and average results")
+        st.subheader("Configuration inputs and average results")
         st.dataframe(result, use_container_width=True, hide_index=True)
         metrics = st.session_state["two_policy_metrics"]
         comparison_metrics = ["Average Total cost", "Average Service level (%)", "Average Unmet demand",
