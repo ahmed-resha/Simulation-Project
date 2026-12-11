@@ -109,7 +109,7 @@ with st.sidebar:
     for i, station in enumerate(STATIONS):
         with st.expander(station, expanded=(i == 0)):
             machine_counts.append(st.number_input(f"{station} number of parallel machines", 1, 50, 1, 1, key=f"main_{station}_machines"))
-            st.markdown("**Cost settings**
+            st.markdown("**Cost settings**")
             machine_purchase_costs.append(st.number_input(f"{station} purchase cost per machine", 0.0, 10000000.0, [5000.0, 6000.0, 8000.0, 4000.0][i], 100.0, key=f"main_{station}_purchase_cost"))
             working_cost_rates.append(st.number_input(f"{station} working cost per machine-hour", 0.0, 100000.0, [25.0, 30.0, 35.0, 20.0][i], 1.0, key=f"main_{station}_working_cost"))
             repair_cost_rates.append(st.number_input(f"{station} repair cost per downtime-hour", 0.0, 100000.0, [40.0, 45.0, 50.0, 35.0][i], 1.0, key=f"main_{station}_repair_cost"))
