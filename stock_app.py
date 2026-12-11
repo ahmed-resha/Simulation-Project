@@ -348,20 +348,20 @@ Let (X) represent daily demand or supplier lead time.
 
 **Normal distribution (rounded and clipped to non-negative integers)**
 
-$
+$$
 Z\sim\mathcal N(\mu,\sigma^2),\qquad
 X=\max(0,\operatorname{round}(Z))
-$
+$$
 
 The theoretical probability of each integer outcome is:
 
-$
+$$
 P(X=0)=P(Z<0.5)=\Phi\left(\frac{0.5-\mu}{\sigma}\right)
-$
-$
+$$
+$$
 P(X=k)=\Phi\left(\frac{k+0.5-\mu}{\sigma}\right)
 -\Phi\left(\frac{k-0.5-\mu}{\sigma}\right),\quad k\geq1
-$
+$$
 
 where $\Phi$ is the standard Normal cumulative distribution function. If $\sigma=0$, the rounded mean is used.
 
@@ -369,19 +369,19 @@ where $\Phi$ is the standard Normal cumulative distribution function. If $\sigma
 
 For integer bounds $a$ and $b$, inclusive:
 
-$
+$$
 X\sim U_{\mathbb Z}(a,b),\qquad
 P(X=k)=\frac{1}{b-a+1},\quad k=a,\ldots,b
-$
+$$
 
 **Custom discrete distribution**
 
 For entered values $x_1,\ldots,x_m$ and non-negative weights $w_i$:
 
-$
+$$
 p_i=\frac{w_i}{\sum_{j=1}^{m}w_j},\qquad
 P(X=x_i)=p_i
-$
+$$
 
 A value is sampled according to these normalized probabilities. Demand and lead time are both non-negative integers.
 
@@ -389,21 +389,21 @@ A value is sampled according to these normalized probabilities. Demand and lead 
 
 Let $I_t$ be on-hand stock after demand fulfillment and let $O_t$ be outstanding orders due in the future.
 
-$
+$$
 \text{Inventory position}_t=I_t+O_t
-$
+$$
 
 At the start of day $t$, due orders are received and added to on-hand stock. Demand $D_t$ is then fulfilled as much as possible:
 
-$
+$$
 F_t=\min(I_t^{\text{available}},D_t)
-$
-$
+$$
+$$
 S_t=D_t-F_t
-$
-$
+$$
+$$
 I_t^{\text{after demand}}=I_t^{\text{available}}-F_t
-$
+$$
 
 where $F_t$ is fulfilled demand and $S_t$ is unmet (lost) demand. Inventory batches are consumed FIFO (oldest batch first).
 
@@ -411,18 +411,18 @@ where $F_t$ is fulfilled demand and $S_t$ is unmet (lost) demand. Inventory batc
 
 Inventory is reviewed every $N$ days. At a review:
 
-$
+$$
 IP_t=I_t+O_t
-$
-$
+$$
+$$
 Q_t=\max(0,M-IP_t)
-$
+$$
 
 where $M$ is the target inventory position and $Q_t$ is the order quantity. The order is scheduled to arrive on day:
 
-$
+$$
 t_{\text{arrival}}=t+L_t
-$
+$$
 
 where $L_t$ is the sampled supplier lead time. A zero-day lead time is received immediately. Orders due beyond the simulation horizon remain outside the observed on-hand stock.
 
@@ -430,9 +430,9 @@ where $L_t$ is the sampled supplier lead time. A zero-day lead time is received 
 
 When shelf life $H>0$, each remaining batch age increases by one day at the end of the day. Any batch reaching age $H$ expires:
 
-$
+$$
 E_t=\sum_b q_{b,t}\,\mathbf 1(a_{b,t}\geq H)
-$
+$$
 
 where $q_{b,t}$ and $a_{b,t}$ are the batch quantity and age, and $\mathbf 1(\cdot)$ is the indicator function. Setting $H=0$ disables expiry.
 
@@ -440,64 +440,64 @@ where $q_{b,t}$ and $a_{b,t}$ are the batch quantity and age, and $\mathbf 1(\cd
 
 Daily holding and shortage costs:
 
-$
+$$
 C_{h,t}=I_t^{\text{after demand}}\,c_h
 \qquad
 C_{s,t}=S_t\,c_s
-$
+$$
 
 Daily expiry cost:
 
-$
+$$
 C_{e,t}=E_t\,c_e
-$
+$$
 
 Each positive order incurs ordering and delivery costs:
 
-$
+$$
 C_o= n_o c_o,\qquad C_d=n_o c_d
-$
+$$
 
 where $n_o$ is the number of orders placed, $c_o$ is ordering cost per order, and $c_d$ is delivery cost per order. Total simulated cost is:
 
-$
+$$
 C_{\text{total}}=
 n_o(c_o+c_d)+
 \sum_{t=1}^{T}(C_{h,t}+C_{s,t}+C_{e,t})
-$
+$$
 
 ### 6. Performance measures
 
-$
+$$
 \text{Service level}=100\times
 \frac{\sum_{t=1}^{T}F_t}{\sum_{t=1}^{T}D_t}
-$
+$$
 
 If total demand is zero, the simulator reports 100%. Other reported measures:
 
-$
+$$
 \text{Unmet demand}=\sum_{t=1}^{T}S_t
-$
-$
+$$
+$$
 \text{Average ending inventory}=\frac{1}{T}\sum_{t=1}^{T}I_t^{\text{end}}
-$
-$
+$$
+$$
 \text{Stockout days}=\sum_{t=1}^{T}\mathbf 1(S_t>0)
-$
-$
+$$
+$$
 \text{Maximum inventory position}=\max_t(IP_t)
-$
+$$
 
 ### 7. Policy comparison and replication statistics
 
 For each candidate pair $(M,N)$, the model is run for $R$ replications with seeds $s,s+1,\ldots,s+R-1$. For replication cost $C_r$:
 
-$
+$$
 \bar C=\frac{1}{R}\sum_{r=1}^{R}C_r
-$
-$
+$$
+$$
 s_C=\sqrt{\frac{1}{R-1}\sum_{r=1}^{R}(C_r-\bar C)^2}
-$
+$$
 
 The policy finder ranks candidates by average total cost; the service-level target is applied when selecting an eligible policy.
 """)
