@@ -180,6 +180,7 @@ with tab3:
         "delivery_staff": cfg.delivery_staff + 1})
     policy_b = policy_editor("Policy B", "restaurant_policy_b", policy_b_defaults)
     reps = st.number_input("Replications for each policy", 1, None, 30, 1, key="restaurant_policy_reps")
+    st.caption(f"Total simulations: 2 policies × {int(reps)} replications = {2 * int(reps):,} simulation runs.")
     if st.button("Compare policies", type="primary"):
         try:
             st.session_state["restaurant_comparison"] = compare_restaurant_configurations(
@@ -231,7 +232,7 @@ with tab4:
     with r3:
         reps_opt = st.number_input("Replications", 1, None, 5, 1, key="restaurant_opt_reps")
     candidates = ((int(tmax)-int(tmin))//int(tstep)+1) * ((int(wmax)-int(wmin))//int(wstep)+1) * ((int(cmax)-int(cmin))//int(cstep)+1) * ((int(dmax)-int(dmin))//int(dstep)+1)
-    st.caption(f"Search size: {candidates:,} resource combinations × {int(reps_opt)} replications")
+    st.caption(f"Search size: {candidates:,} resource combinations × {int(reps_opt)} replications = {candidates * int(reps_opt):,} total simulations.")
     if st.button("Find optimal policy", type="primary"):
         progress = st.progress(0, text="Running simulations: 0 / 0")
         def update_progress(done, total):
