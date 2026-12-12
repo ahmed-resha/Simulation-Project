@@ -405,12 +405,10 @@ def find_optimal_restaurant_configuration(base_config: RestaurantConfig, table_c
         mean_wait = float(np.mean([x["Average table waiting time (min)"] for x in summaries]))
         throughput = float(np.mean([x["Throughput (customers/hour)"] for x in summaries]))
         served = float(np.mean([x["Total customers served"] for x in summaries]))
-        cost = waiters * waiter_cost + chefs * chef_cost + delivery_staff * delivery_staff_cost
-        cost_per_hour = cost / (base_config.horizon / 60.0)
+        cost_per_hour = waiters * waiter_cost + chefs * chef_cost + delivery_staff * delivery_staff_cost
         within_cost_limit = max_staff_cost_per_hour is None or cost_per_hour <= max_staff_cost_per_hour
         feasible = mean_wait <= max_table_wait and throughput >= min_throughput and within_cost_limit
-        candidates.append({"Feasible": feasible, "Operating cost / shift": cost,
-            "Staff cost / hour": cost_per_hour,
+        candidates.append({"Feasible": feasible, "Staff cost / hour": cost_per_hour,
             "Tables": int(tables), "Waiters": int(waiters), "Chefs": int(chefs),
             "Delivery workers": int(delivery_staff), "Mean table wait (min)": mean_wait,
             "Mean throughput (customers/hour)": throughput, "Mean customers served": served,
@@ -419,7 +417,7 @@ def find_optimal_restaurant_configuration(base_config: RestaurantConfig, table_c
     if not candidates:
         raise ValueError("No valid resource combinations were supplied.")
     return pd.DataFrame(candidates).sort_values(
-        ["Feasible", "Operating cost / shift", "Mean table wait (min)"],
+        ["Feasible", "Staff cost / hour", "Mean table wait (min)"],
         ascending=[False, True, True], kind="stable").reset_index(drop=True)
 
 def distribution_profile(distribution, mean, std, minimum, maximum, custom_values=(), custom_probabilities=()):
