@@ -14,7 +14,7 @@ st.caption("Discrete-event full-service restaurant simulator")
 st.markdown("Model customer groups, table assignment, waiter service, kitchen preparation, dining, and table turnover. Experiment with staffing and seating capacity to identify service bottlenecks.")
 
 def distribution_controls(label, prefix, defaults):
-    choices = ["Fixed", "Normal", "Uniform", "Custom"]
+    choices = ["Normal", "Fixed", "Uniform", "Custom"]
     kind = st.selectbox(label + " distribution", choices, index=choices.index(defaults[0]), key=prefix+"_dist")
     mean, std, low, high, values, probs = defaults[1:]
     if kind == "Fixed":
