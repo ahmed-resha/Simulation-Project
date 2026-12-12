@@ -315,7 +315,7 @@ with tab4:
     if st.button("Find optimal machine allocation", type="primary", key="factory_find_optimal"):
         progress = st.progress(0, text="Starting machine-allocation search...")
         def update_factory_progress(completed, total):
-            progress.progress(completed / total, text=f"Evaluating allocations: {completed:,} / {total:,}")
+            progress.progress(completed / total, text=f"Running simulations: {completed:,} / {total:,}")
         try:
             opt_results, recommendation = find_optimal_machine_counts(
                 cfg, float(target_throughput), float(available_budget),
