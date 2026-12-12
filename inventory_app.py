@@ -13,10 +13,10 @@ st.markdown("Explore how probability distributions for customer demand and suppl
 with st.sidebar:
     st.header("Simulation settings")
     seed = st.number_input("Random seed", 0, None, 42, key="stock_seed")
-    days = st.slider("Simulation horizon (days)", 30, 365, 180, 15)
+    days = st.number_input("Simulation horizon (days)", 30, None, 180, 15)
     initial_stock = st.number_input("Initial inventory (units)", 0, None, 100, 10)
     target = st.number_input("Target inventory level M", 1, None, 120, 5)
-    review = st.slider("Review interval N (days)", 1, 30, 7)
+    review = st.number_input("Review interval N (days)", 1, None, 7)
 
     st.header("Customer demand distribution")
     demand_dist = st.selectbox("Demand distribution", ["Normal", "Fixed", "Uniform", "Custom"])
@@ -180,8 +180,8 @@ with tab4:
         n_max = st.number_input("Maximum N (days)", int(n_min), None, min(14, max(int(n_min), 14)), key="opt_n_max")
         n_step = st.number_input("N step", 1, None, 1, key="opt_n_step")
     with col3:
-        reps = st.slider("Replications per candidate", 5, 100, 20, 5, key="opt_reps")
-        min_service = st.slider("Minimum service level (%)", 50, 100, 95, 1, key="opt_service")
+        reps = st.number_input("Replications per candidate", 5, None, 20, 5, key="opt_reps")
+        min_service = st.number_input("Minimum service level (%)", 50, None, 95, 1, key="opt_service")
         budget = st.number_input(
             "Maximum average total-cost budget",
             min_value=0.0,
@@ -332,7 +332,7 @@ with tab3:
     policy_a = policy_editor("Policy A", "A", cfg)
     policy_b_defaults = Config(**{**cfg.__dict__, "target_level": int(cfg.target_level * 1.2), "review_interval": min(60, cfg.review_interval + 1)})
     policy_b = policy_editor("Policy B", "B", policy_b_defaults)
-    reps_compare = st.slider("Replications for each policy", 5, 100, 30, 5, key="policy_reps")
+    reps_compare = st.number_input("Replications for each policy", 5, None, 30, 5, key="policy_reps")
 
     if st.button("Compare policies", type="primary", key="run_policy_comparison"):
         summaries = {"Policy A": [], "Policy B": []}
