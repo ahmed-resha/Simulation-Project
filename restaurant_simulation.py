@@ -391,13 +391,14 @@ def compare_restaurant_configurations(configurations: Dict[str, RestaurantConfig
 def find_optimal_restaurant_configuration(base_config: RestaurantConfig, table_counts,
         waiter_counts, chef_counts, replications=5, waiter_cost=0.0, chef_cost=0.0,
         delivery_staff_cost=0.0, max_table_wait=10.0, min_throughput=0.0,
-        progress_callback=None, delivery_staff_counts=None, max_staff_cost_per_hour=None):
+        progress_callback=None, delivery_staff_counts=None, max_staff_cost_per_hour=None,
+        max_average_delivery_wait=10.0):
     from itertools import product
     if replications < 1:
         raise ValueError("At least one replication is required.")
     if min(waiter_cost, chef_cost, delivery_staff_cost) < 0:
         raise ValueError("Staffing costs cannot be negative.")
-    if max_table_wait < 0 or min_throughput < 0 or (max_staff_cost_per_hour is not None and max_staff_cost_per_hour < 0):
+    if max_table_wait < 0 or max_average_delivery_wait < 0 or min_throughput < 0 or (max_staff_cost_per_hour is not None and max_staff_cost_per_hour < 0):
         raise ValueError("Performance targets and staff-cost limit cannot be negative.")
     if delivery_staff_counts is None:
         delivery_staff_counts = [base_config.delivery_staff]
@@ -423,13 +424,16 @@ def find_optimal_restaurant_configuration(base_config: RestaurantConfig, table_c
         served = float(np.mean([x["Total customers served"] for x in summaries]))
         cost_per_hour = waiters * waiter_cost + chefs * chef_cost + delivery_staff * delivery_staff_cost
         within_cost_limit = max_staff_cost_per_hour is None or cost_per_hour <= max_staff_cost_per_hour
-        feasible = mean_wait <= max_table_wait and throughput >= min_throughput and within_cost_limit
+        within_delivery_wait_limit = mean_delivery_wait <= max_average_delivery_wait
+        feasible = (mean_wait <= max_table_wait and within_delivery_wait_limit
+                    and throughput >= min_throughput and within_cost_limit)
         candidates.append({"Feasible": feasible, "Staff cost / hour": cost_per_hour,
             "Tables": int(tables), "Waiters": int(waiters), "Chefs": int(chefs),
             "Delivery workers": int(delivery_staff), "Mean table wait (min)": mean_wait,
             "Mean delivery wait (min)": mean_delivery_wait,
             "Mean throughput (customers/hour)": throughput, "Mean customers served": served,
             "Wait-target violation (min)": max(0.0, mean_wait - max_table_wait),
+            "Delivery-wait-target violation (min)": max(0.0, mean_delivery_wait - max_average_delivery_wait),
             "Throughput-target violation": max(0.0, min_throughput - throughput)})
     if not candidates:
         raise ValueError("No valid resource combinations were supplied.")
