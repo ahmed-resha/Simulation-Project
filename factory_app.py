@@ -180,7 +180,7 @@ cfg = FactoryConfig(
     seed=int(seed),
 )
 
-tab1, tab2, tab3, tab4 = st.tabs(["Simulation & results", "Input distributions", "Configuration comparison", "Model explanation"])
+tab1, tab2, tab3, tab4, tab5 = st.tabs(["Simulation & results", "Input distributions", "Configuration comparison", "Optimal policy finder", "Model explanation"])
 
 with tab1:
     try:
@@ -226,6 +226,13 @@ with tab1:
     st.subheader("Cost analysis")
     st.metric("Total machine, working, and repair cost", f"{summary['Total operating and capital cost']:,.2f}")
     st.dataframe(stations[["Station", "Machines", "Machine purchase cost", "Working cost", "Repair cost", "Total cost"]], hide_index=True, use_container_width=True)
+    st.download_button("Download station statistics (CSV)", stations.to_csv(index=False).encode("utf-8"), "factory_station_statistics.csv", "text/csv")
+    st.download_button("Download event log (CSV)", timeline.to_csv(index=False).encode("utf-8"), "factory_event_log.csv", "text/csv")
+    with st.expander("Inspect event log"):
+        st.dataframe(timeline, use_container_width=True, height=350)
+
+with tab4:
+    st.subheader("Optimal machine allocation")
     st.subheader("Optimal machine allocation")
     st.write("Searches allocations that fit both the machine-purchase budget and hourly manufacturing budget (working + repair costs), while meeting target throughput.")
     opt1, opt2, opt3 = st.columns(3)
@@ -268,10 +275,6 @@ with tab1:
         st.download_button("Download machine allocation search (CSV)",
             opt_results.to_csv(index=False).encode("utf-8"), "factory_machine_allocation_search.csv", "text/csv")
 
-    st.download_button("Download station statistics (CSV)", stations.to_csv(index=False).encode("utf-8"), "factory_station_statistics.csv", "text/csv")
-    st.download_button("Download event log (CSV)", timeline.to_csv(index=False).encode("utf-8"), "factory_event_log.csv", "text/csv")
-    with st.expander("Inspect event log"):
-        st.dataframe(timeline, use_container_width=True, height=350)
 
 with tab2:
     st.subheader("Input distribution validation")
@@ -445,7 +448,7 @@ with tab3:
             mime="text/csv",
         )
 
-with tab4:
+with tab5:
     st.subheader("Model explanation and equations")
     st.markdown(r"""
 ### 1. Production system and random inputs
