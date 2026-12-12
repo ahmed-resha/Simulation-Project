@@ -580,7 +580,7 @@ A failure interrupts an active operation. The operation restarts from the beginn
 
 ### 3. Quality inspection
 
-Defect checks can run after every station (scrapping defective products immediately) or only once after the Inspection station. At each checked station, the station-specific defect probability is itself sampled from its selected distribution: Fixed, Normal (truncated to $[0,1]$), Uniform on configured bounds in $[0,1]$, or Custom discrete values in $[0,1]$. A separate Bernoulli draw then determines whether the product is scrapped:
+The implementation performs the defect check only after the final Inspection station. Its defect probability is sampled from the configured Fixed, Normal (rejection-sampled within $[0,1]$), Uniform on configured bounds in $[0,1]$, or Custom discrete distribution. A separate Bernoulli draw then determines whether the product is scrapped:
 
 $
 P(\text{scrap at }i\mid p_{d,i})=p_{d,i},\qquad
