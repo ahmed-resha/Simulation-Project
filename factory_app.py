@@ -539,6 +539,14 @@ The simulation schedules arrivals, operation completions, machine failures, and 
 
 Inter-arrival times, processing times, time between failures, and repair durations use the distribution configured for the corresponding input.
 
+**Fixed:**
+
+$
+X=c
+$
+
+The configured value is returned every time. For a fixed defect probability, $c$ must be between 0 and 1.
+
 **Normal (positive samples):**
 
 $$
