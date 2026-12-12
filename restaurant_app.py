@@ -3,6 +3,10 @@ import pandas as pd
 import plotly.express as px
 import plotly.graph_objects as go
 
+
+def fmt(value):
+    return ", ".join(map(str, value)) if isinstance(value, (tuple, list)) else str(value)
+
 from restaurant_simulation import (
     RestaurantConfig, simulate_restaurant, compare_restaurant_configurations,
     find_optimal_restaurant_configuration, distribution_profile,
@@ -62,7 +66,7 @@ with st.sidebar:
     cook = distribution_controls("Food preparation", "restaurant_cook", ("Normal",12.0,3.0,6.0,18.0,(8,10,12,16),(0.15,0.3,0.4,0.15)))
     serve = distribution_controls("Food serving", "restaurant_serve", ("Normal",2.0,0.5,1.0,4.0,(1,2,3),(0.2,0.6,0.2)))
     dining = distribution_controls("Dining", "restaurant_dining", ("Normal",35.0,8.0,20.0,55.0,(25,35,45,55),(0.15,0.4,0.3,0.15)))
-    cleaning = distribution_controls("Table cleaning", "restaurant_clean", ("Fixed",4.0,0.0,2.0,6.0,(3,4,5),(0.25,0.5,0.25)))
+    cleaning = distribution_controls("Table cleaning", "restaurant_clean", ("Normal",4.0,1.0,2.0,6.0,(3,4,5),(0.25,0.5,0.25)))
 
 def make_config(**overrides):
     kind, mean, std, low, high, values, probs = arrivals
@@ -252,18 +256,30 @@ with tab4:
     st.write("The current restaurant settings are treated as fixed inputs. The finder changes only the number of tables, waiters, and chefs, then selects the lowest-cost combination that meets the service requirements.")
 
     st.markdown("**Fixed inputs used in the search**")
-    fixed_inputs = {
-        "Operating period": f"{cfg.horizon / 60:g} hours",
-        "Arrival distribution": cfg.arrival_distribution,
-        "Group sizes": ", ".join(map(str, cfg.group_values)),
-        "Group-size probabilities": ", ".join(f"{p:g}" for p in cfg.group_probabilities),
-        "Order / cooking distributions": f"{cfg.order_distribution} / {cfg.cook_distribution}",
-        "Serving / dining distributions": f"{cfg.serve_distribution} / {cfg.dining_distribution}",
-        "Cleaning distribution": cfg.cleaning_distribution,
-    }
-    st.dataframe(pd.DataFrame({"Input": list(fixed_inputs.keys()),
-                               "Value": list(fixed_inputs.values())}),
-                 hide_index=True, use_container_width=True)
+    fixed_inputs = [
+        ("Operating period (hours)", cfg.horizon / 60),
+        ("Random seed", cfg.seed),
+        ("Group inter-arrival distribution", cfg.arrival_distribution),
+        ("Group inter-arrival mean / fixed value (min)", cfg.arrival_mean),
+        ("Group inter-arrival standard deviation (min)", cfg.arrival_std),
+        ("Group inter-arrival minimum / maximum (min)", f"{cfg.arrival_min:g} / {cfg.arrival_max:g}"),
+        ("Group inter-arrival custom values (min)", fmt(cfg.arrival_custom_values)),
+        ("Group inter-arrival custom probabilities", fmt(cfg.arrival_custom_probabilities)),
+        ("Possible group sizes", fmt(cfg.group_values)),
+        ("Group-size probabilities", fmt(cfg.group_probabilities)),
+    ]
+    for field, label in (("order", "Order taking"), ("cook", "Food preparation"),
+                         ("serve", "Food serving"), ("dining", "Dining"),
+                         ("cleaning", "Table cleaning")):
+        fixed_inputs.extend([
+            (f"{label} distribution", getattr(cfg, f"{field}_distribution")),
+            (f"{label} mean / fixed value (min)", getattr(cfg, f"{field}_mean")),
+            (f"{label} standard deviation (min)", getattr(cfg, f"{field}_std")),
+            (f"{label} minimum / maximum (min)", f"{getattr(cfg, f'{field}_min'):g} / {getattr(cfg, f'{field}_max'):g}"),
+            (f"{label} custom values (min)", fmt(getattr(cfg, f"{field}_custom_values"))),
+            (f"{label} custom probabilities", fmt(getattr(cfg, f"{field}_custom_probabilities"))),
+        ])
+    st.dataframe(pd.DataFrame(fixed_inputs, columns=["Input", "Value"]), hide_index=True, use_container_width=True)
 
     st.markdown("**Resource search ranges**")
     col1, col2, col3 = st.columns(3)
