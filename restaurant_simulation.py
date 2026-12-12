@@ -124,8 +124,8 @@ def _sample(cfg, rng, prefix):
 def _validate_config(cfg):
     if cfg.horizon <= 0:
         raise ValueError("Simulation horizon must be positive.")
-    if cfg.tables < 1 or cfg.waiters < 1 or cfg.chefs < 1 or cfg.delivery_staff < 1:
-        raise ValueError("At least one table, waiter, chef, and delivery worker is required.")
+    if cfg.tables < 0 or cfg.waiters < 1 or cfg.chefs < 1 or cfg.delivery_staff < 1:
+        raise ValueError("The number of tables cannot be negative; at least one waiter, chef, and delivery worker is required.")
     for prefix in ("arrival", "delivery_arrival", "order", "cook", "serve", "dining", "cleaning", "delivery"):
         if getattr(cfg, prefix + "_distribution").lower() == "custom":
             _validate_weights(getattr(cfg, prefix + "_custom_values"),
@@ -208,8 +208,20 @@ def simulate_restaurant(cfg: RestaurantConfig):
             record(now, "Out for delivery", cid, f"Delivery worker {worker+1}; {duration:.2f} min")
             push(now + duration, "delivery_done", (cid, worker))
 
+    def reject_waiting(now, reason):
+        while table_queue:
+            cid, queued = table_queue.popleft()
+            totals["left"] += 1
+            customers[cid]["Unable to get a table"] = now
+            record(now, "Unable to get a table", cid, reason)
+
     def seat_waiting(now):
         update_areas(now)
+        # The restaurant stops admitting dine-in customers at closing. Work already
+        # in service may finish, but customers still waiting for a table are turned away.
+        if now >= cfg.horizon:
+            reject_waiting(cfg.horizon, "Still waiting when the restaurant closed")
+            return
         while table_queue:
             table = next((t for t in tables if not t["busy"]), None)
             if table is None:
@@ -232,13 +244,17 @@ def simulate_restaurant(cfg: RestaurantConfig):
         if channel == "Delivery":
             kitchen_queue.append((cid, now))
             start_chefs(now)
-        elif not table_queue and any(not t["busy"] for t in tables):
-            table_queue.append((cid, now))
-            seat_waiting(now)
+        elif not tables:
+            totals["left"] += 1
+            customers[cid]["Unable to get a table"] = now
+            record(now, "Unable to get a table", cid, "The restaurant has no tables")
         else:
             table_queue.append((cid, now))
-            record(now, "Joined table queue", cid)
-            seat_waiting(now)
+            if any(not t["busy"] for t in tables) and len(table_queue) == 1:
+                seat_waiting(now)
+            else:
+                record(now, "Joined table queue", cid)
+                seat_waiting(now)
 
     cid = 0
     for channel, prefix in (("Dine-in", "arrival"), ("Delivery", "delivery_arrival")):
@@ -305,9 +321,7 @@ def simulate_restaurant(cfg: RestaurantConfig):
             start_delivery(now)
 
     update_areas(cfg.horizon)
-    for customer, queued in table_queue:
-        totals["left"] += 1
-        record(cfg.horizon, "Customer left", customer, "No table became available before closing")
+    reject_waiting(cfg.horizon, "Still waiting when the restaurant closed")
     table_util = sum(t["busy_time"] for t in tables) / (max(1, len(tables)) * cfg.horizon) * 100
     summary = {
         "Customers arrived": totals["arrived"],
@@ -332,7 +346,8 @@ def simulate_restaurant(cfg: RestaurantConfig):
         "Throughput (customers/hour)": (totals["dine_completed"] + totals["delivered"]) / (cfg.horizon / 60),
     }
     table_data = pd.DataFrame([{"Table": t["id"], "Busy time (min)": t["busy_time"],
-                                "Utilization (%)": min(100.0, t["busy_time"] / cfg.horizon * 100)} for t in tables])
+                                "Utilization (%)": min(100.0, t["busy_time"] / cfg.horizon * 100)} for t in tables],
+                              columns=["Table", "Busy time (min)", "Utilization (%)"])
     customer_data = pd.DataFrame([{"Customer": k, **v,
         "Waiting for table (min)": v.get("Seated", v["Arrival"]) - v["Arrival"],
         "Time to completion (min)": v.get("Departure", np.nan) - v["Arrival"] if "Departure" in v else np.nan}
