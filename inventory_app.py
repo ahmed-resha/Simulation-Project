@@ -409,7 +409,7 @@ with tab5:
 
 Let (X) represent daily demand or supplier lead time.
 
-**Normal distribution (rounded and clipped to non-negative integers)**
+**Normal distribution (rounded, clipped to non-negative integers, and represented by a finite PMF for the profile)**
 
 $$
 Z\sim\mathcal N(\mu,\sigma^2),\qquad
@@ -426,7 +426,7 @@ P(X=k)=\Phi\left(\frac{k+0.5-\mu}{\sigma}\right)
 -\Phi\left(\frac{k-0.5-\mu}{\sigma}\right),\quad k\geq1
 $$
 
-where $\Phi$ is the standard Normal cumulative distribution function. If $\sigma=0$, the rounded mean is used.
+where $\Phi$ is the standard Normal cumulative distribution function. The sampler rounds and clips each Normal draw to a non-negative integer. The displayed theoretical profile evaluates integer masses from zero through $\lceil\mu+6\sigma\rceil$ and renormalizes this finite range; if $\sigma=0$, the rounded mean is used.
 
 **Discrete Uniform distribution**
 
