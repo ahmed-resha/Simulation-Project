@@ -1,94 +1,89 @@
 import streamlit as st
 import pandas as pd
 import plotly.express as px
-import plotly.graph_objects as go
-
-
-def fmt(value):
-    return ", ".join(map(str, value)) if isinstance(value, (tuple, list)) else str(value)
 
 from restaurant_simulation import (
     RestaurantConfig, simulate_restaurant, compare_restaurant_configurations,
     find_optimal_restaurant_configuration, distribution_profile,
 )
 
-st.set_page_config(page_title="SmartRestaurant | Restaurant Simulator", page_icon="", layout="wide")
+st.set_page_config(page_title="SmartRestaurant | Restaurant Simulator", page_icon="🍽️", layout="wide")
 st.title("SmartRestaurant")
-st.caption("Discrete-event full-service restaurant simulator")
-st.markdown("Model customer groups, table assignment, waiter service, kitchen preparation, dining, and table turnover. Experiment with staffing and seating capacity to identify service bottlenecks.")
+st.caption("Discrete-event restaurant simulator with dine-in and delivery service")
+st.markdown("Simulate individual customer arrivals, dine-in service, kitchen preparation, and home delivery. Compare operating policies and find a cost-effective staffing and table configuration.")
+
 
 def distribution_controls(label, prefix, defaults):
     choices = ["Normal", "Fixed", "Uniform", "Custom"]
-    kind = st.selectbox(label + " distribution", choices, index=choices.index(defaults[0]), key=prefix+"_dist")
+    kind = st.selectbox(label + " distribution", choices, index=choices.index(defaults[0]), key=prefix + "_dist")
     mean, std, low, high, values, probs = defaults[1:]
     if kind == "Fixed":
-        mean = st.number_input(label+" fixed duration (min)", 0.1, None, float(mean), 0.5, key=prefix+"_fixed")
+        mean = st.number_input(label + " fixed duration (min)", 0.1, None, float(mean), 0.5, key=prefix + "_fixed")
     elif kind == "Normal":
-        mean = st.number_input(label+" mean (min)", 0.1, None, float(mean), 0.5, key=prefix+"_mean")
-        std = st.number_input(label+" standard deviation (min)", 0.0, None, float(std), 0.5, key=prefix+"_std")
+        mean = st.number_input(label + " mean (min)", 0.1, None, float(mean), 0.5, key=prefix + "_mean")
+        std = st.number_input(label + " standard deviation (min)", 0.0, None, float(std), 0.5, key=prefix + "_std")
     elif kind == "Uniform":
-        low = st.number_input(label+" minimum (min)", 0.1, None, float(low), 0.5, key=prefix+"_min")
-        high = st.number_input(label+" maximum (min)", float(low), None, max(float(low),float(high)), 0.5, key=prefix+"_max")
+        low = st.number_input(label + " minimum (min)", 0.1, None, float(low), 0.5, key=prefix + "_min")
+        high = st.number_input(label + " maximum (min)", float(low), None, max(float(low), float(high)), 0.5, key=prefix + "_max")
     else:
-        v = st.text_input(label+" custom values (min)", ", ".join(map(str,values)), key=prefix+"_values")
-        p = st.text_input(label+" custom probabilities", ", ".join(map(str,probs)), key=prefix+"_probs")
+        v = st.text_input(label + " custom values (min)", ", ".join(map(str, values)), key=prefix + "_values")
+        p = st.text_input(label + " custom probabilities", ", ".join(map(str, probs)), key=prefix + "_probs")
         try:
             values = tuple(float(x.strip()) for x in v.split(",") if x.strip())
             probs = tuple(float(x.strip()) for x in p.split(",") if x.strip())
         except ValueError:
-            st.error(label+": custom values and probabilities must be numeric.")
+            st.error(label + ": custom values and probabilities must be numeric.")
             st.stop()
     return (kind, float(mean), float(std), float(low), float(high), tuple(values), tuple(probs))
+
 
 with st.sidebar:
     st.header("Simulation settings")
     seed = st.number_input("Random seed", 0, None, 42, key="restaurant_seed")
     horizon_hours = st.number_input("Restaurant operating period (hours)", 1, None, 8, 1)
     st.header("Restaurant resources")
-    small_tables = st.number_input("2-seat tables", 0, None, 4)
-    medium_tables = st.number_input("4-seat tables", 0, None, 5)
-    large_tables = st.number_input("6-seat tables", 0, None, 2)
+    tables = st.number_input("Number of tables", 0, None, 11)
     waiters = st.number_input("Number of waiters", 1, None, 3)
     chefs = st.number_input("Number of chefs", 1, None, 3)
+    delivery_staff = st.number_input("Number of delivery workers", 1, None, 2)
     st.header("Staffing costs")
-    waiter_cost = st.number_input("Cost per waiter / shift", 0.0, None, 100.0, 5.0, key="restaurant_waiter_cost")
-    chef_cost = st.number_input("Cost per chef / shift", 0.0, None, 120.0, 5.0, key="restaurant_chef_cost")
+    waiter_cost = st.number_input("Cost per waiter / shift", 0.0, None, 100.0, 5.0)
+    chef_cost = st.number_input("Cost per chef / shift", 0.0, None, 120.0, 5.0)
+    delivery_cost = st.number_input("Cost per delivery worker / shift", 0.0, None, 80.0, 5.0)
     st.header("Customer arrivals")
-    arrivals = distribution_controls("Time between group arrivals", "restaurant_arrival", ("Normal",5.0,1.5,2.0,8.0,(2,4,6,8),(0.1,0.4,0.4,0.1)))
-    party_values_text = st.text_input("Possible group sizes", "1, 2, 3, 4, 5, 6")
-    party_probs_text = st.text_input("Group-size probabilities", "0.1, 0.15, 0.25, 0.25, 0.15, 0.1")
-    try:
-        party_values = tuple(int(x.strip()) for x in party_values_text.split(",") if x.strip())
-        party_probs = tuple(float(x.strip()) for x in party_probs_text.split(",") if x.strip())
-    except ValueError:
-        st.error("Group sizes must be integers and probabilities numeric.")
-        st.stop()
-    st.caption("Group inter-arrival times use the selected probability distribution. Groups are seated at the smallest available table that fits.")
+    arrivals = distribution_controls("Time between customer arrivals", "restaurant_arrival", ("Normal", 5.0, 1.5, 2.0, 8.0, (2, 4, 6, 8), (0.1, 0.4, 0.4, 0.1)))
+    delivery_probability = st.slider("Delivery order probability", 0.0, 1.0, 0.3, 0.05)
+    st.caption("Each arrival is one customer. Customers are randomly assigned to dine-in or delivery.")
     st.header("Service-time distributions")
-    order = distribution_controls("Order taking", "restaurant_order", ("Normal",3.0,0.7,1.0,5.0,(2,3,4,5),(0.2,0.4,0.3,0.1)))
-    cook = distribution_controls("Food preparation", "restaurant_cook", ("Normal",12.0,3.0,6.0,18.0,(8,10,12,16),(0.15,0.3,0.4,0.15)))
-    serve = distribution_controls("Food serving", "restaurant_serve", ("Normal",2.0,0.5,1.0,4.0,(1,2,3),(0.2,0.6,0.2)))
-    dining = distribution_controls("Dining", "restaurant_dining", ("Normal",35.0,8.0,20.0,55.0,(25,35,45,55),(0.15,0.4,0.3,0.15)))
-    cleaning = distribution_controls("Table cleaning", "restaurant_clean", ("Normal",4.0,1.0,2.0,6.0,(3,4,5),(0.25,0.5,0.25)))
+    order = distribution_controls("Order taking", "restaurant_order", ("Normal", 3.0, 0.7, 1.0, 5.0, (2, 3, 4, 5), (0.2, 0.4, 0.3, 0.1)))
+    cook = distribution_controls("Food preparation", "restaurant_cook", ("Normal", 12.0, 3.0, 6.0, 18.0, (8, 10, 12, 16), (0.15, 0.3, 0.4, 0.15)))
+    serve = distribution_controls("Food serving", "restaurant_serve", ("Normal", 2.0, 0.5, 1.0, 4.0, (1, 2, 3), (0.2, 0.6, 0.2)))
+    dining = distribution_controls("Dining", "restaurant_dining", ("Normal", 35.0, 8.0, 20.0, 55.0, (25, 35, 45, 55), (0.15, 0.4, 0.3, 0.15)))
+    cleaning = distribution_controls("Table cleaning", "restaurant_clean", ("Normal", 4.0, 1.0, 2.0, 6.0, (3, 4, 5), (0.25, 0.5, 0.25)))
+    delivery_time = distribution_controls("Delivery travel time", "restaurant_delivery", ("Normal", 20.0, 5.0, 10.0, 30.0, (15, 20, 25), (0.25, 0.5, 0.25)))
+
 
 def make_config(**overrides):
-    kind, mean, std, low, high, values, probs = arrivals
-    args = dict(horizon=float(horizon_hours * 60), seed=int(seed), arrival_distribution=kind,
-        arrival_mean=mean, arrival_std=std, arrival_min=low, arrival_max=high,
-        arrival_custom_values=values, arrival_custom_probabilities=probs,
-        group_values=party_values, group_probabilities=party_probs,
-        tables_2=int(small_tables), tables_4=int(medium_tables), tables_6=int(large_tables),
-        waiters=int(waiters), chefs=int(chefs))
-    for prefix, spec in (("order",order),("cook",cook),("serve",serve),("dining",dining),("cleaning",cleaning)):
-        kind, mean, std, low, high, values, probs = spec
-        args.update({prefix+"_distribution":kind, prefix+"_mean":mean, prefix+"_std":std,
-            prefix+"_min":low, prefix+"_max":high, prefix+"_custom_values":values,
-            prefix+"_custom_probabilities":probs})
+    args = dict(horizon=float(horizon_hours * 60), seed=int(seed),
+        tables=int(tables), waiters=int(waiters), chefs=int(chefs),
+        delivery_staff=int(delivery_staff), delivery_probability=float(delivery_probability),
+        arrival_distribution=arrivals[0], arrival_mean=arrivals[1], arrival_std=arrivals[2],
+        arrival_min=arrivals[3], arrival_max=arrivals[4],
+        arrival_custom_values=arrivals[5], arrival_custom_probabilities=arrivals[6])
+    for prefix, spec in (("order", order), ("cook", cook), ("serve", serve),
+                         ("dining", dining), ("cleaning", cleaning), ("delivery", delivery_time)):
+        args.update({prefix + "_distribution": spec[0], prefix + "_mean": spec[1],
+            prefix + "_std": spec[2], prefix + "_min": spec[3], prefix + "_max": spec[4],
+            prefix + "_custom_values": spec[5], prefix + "_custom_probabilities": spec[6]})
     args.update(overrides)
     return RestaurantConfig(**args)
 
+
 cfg = make_config()
-tab1, tab2, tab3, tab4, tab5 = st.tabs(["Simulation & results", "Input distributions", "Policy comparison", "Optimal policy finder", "Model explanation"])
+tab1, tab2, tab3, tab4, tab5 = st.tabs([
+    "Simulation & results", "Input distributions", "Policy comparison",
+    "Optimal policy finder", "Model explanation"
+])
 
 with tab1:
     try:
@@ -96,325 +91,171 @@ with tab1:
     except ValueError as exc:
         st.error(str(exc))
         st.stop()
-    st.subheader("Performance overview")
-    metrics = [("Groups served", f"{summary['Groups completed']:,}"),
-        ("Customers served", f"{summary['Customers served']:,}"),
-        ("Average table wait", f"{summary['Average table waiting time (min)']:.1f} min"),
-        ("Throughput", f"{summary['Throughput (groups/hour)']:.1f} groups/hr")]
+    metrics = [
+        ("Total customers served", f"{summary['Total customers served']:,}"),
+        ("Dine-in completed", f"{summary['Dine-in customers completed']:,}"),
+        ("Delivery orders completed", f"{summary['Delivery orders completed']:,}"),
+        ("Throughput", f"{summary['Throughput (customers/hour)']:.1f} customers/hr"),
+    ]
     cols = st.columns(4)
-    for col,(label,value) in zip(cols,metrics):
-        col.metric(label,value)
-    st.subheader("Resource utilization")
-    left,right = st.columns(2)
+    for col, (label, value) in zip(cols, metrics):
+        col.metric(label, value)
+    st.subheader("Customer outcomes")
+    outcomes = pd.DataFrame({"Outcome": ["Dine-in completed", "Delivery completed", "Unable to get a table", "Still in process"],
+        "Customers": [summary["Dine-in customers completed"], summary["Delivery orders completed"],
+            summary["Customers unable to get a table"],
+            max(0, summary["Customers arrived"] - summary["Total customers served"] - summary["Customers unable to get a table"])]})
+    st.plotly_chart(px.pie(outcomes, names="Outcome", values="Customers", hole=0.35), use_container_width=True)
+    left, right = st.columns(2)
     with left:
-        fig=px.bar(resource_data,x="Resource",y="Utilization (%)",title="Resource utilization")
-        fig.update_yaxes(range=[0,100])
-        st.plotly_chart(fig,use_container_width=True)
+        st.plotly_chart(px.bar(resource_data, x="Resource", y="Utilization (%)", title="Resource utilization"), use_container_width=True)
     with right:
-        fig=px.bar(queue_data,x="Queue",y="Time-weighted average length",title="Average queue length")
-        st.plotly_chart(fig,use_container_width=True)
-    left,right=st.columns(2)
-    with left:
-        fig=px.bar(table_data,x="Table",y="Utilization (%)",color="Capacity",title="Table utilization by capacity")
-        st.plotly_chart(fig,use_container_width=True)
-    with right:
-        labels=["Groups completed","Groups unable to be seated","Groups still in process"]
-        values=[summary["Groups completed"],summary["Groups unable to be seated"],
-            max(0,summary["Groups arrived"]-summary["Groups completed"]-summary["Groups unable to be seated"])]
-        fig=px.pie(pd.DataFrame({"Outcome":labels,"Groups":values}),names="Outcome",values="Groups",title="Customer-group outcomes",hole=.35)
-        st.plotly_chart(fig,use_container_width=True)
+        st.plotly_chart(px.bar(queue_data, x="Queue", y="Time-weighted average length", title="Average queue length"), use_container_width=True)
+    st.plotly_chart(px.bar(table_data, x="Table", y="Utilization (%)", title="Table utilization"), use_container_width=True)
     st.subheader("Detailed results")
-    st.dataframe(pd.DataFrame({"Metric":list(summary.keys()),"Value":list(summary.values())}),hide_index=True,use_container_width=True)
-    st.download_button("Download event log (CSV)",event_log.to_csv(index=False).encode("utf-8"),"smartrestaurant_event_log.csv","text/csv")
-    st.download_button("Download customer results (CSV)",customer_data.to_csv(index=False).encode("utf-8"),"smartrestaurant_customer_results.csv","text/csv")
-    st.download_button("Download table statistics (CSV)",table_data.to_csv(index=False).encode("utf-8"),"smartrestaurant_table_statistics.csv","text/csv")
+    st.dataframe(pd.DataFrame({"Metric": list(summary.keys()), "Value": list(summary.values())}), hide_index=True, use_container_width=True)
+    st.download_button("Download event log (CSV)", event_log.to_csv(index=False).encode(), "restaurant_event_log.csv", "text/csv")
+    st.download_button("Download customer results (CSV)", customer_data.to_csv(index=False).encode(), "restaurant_customer_results.csv", "text/csv")
+    st.download_button("Download table statistics (CSV)", table_data.to_csv(index=False).encode(), "restaurant_table_statistics.csv", "text/csv")
     with st.expander("Inspect event log"):
-        st.dataframe(event_log,use_container_width=True,height=350)
-    with st.expander("Inspect customer-group records"):
-        st.dataframe(customer_data,use_container_width=True,height=350)
-
+        st.dataframe(event_log, use_container_width=True, height=350)
+    with st.expander("Inspect customer records"):
+        st.dataframe(customer_data, use_container_width=True, height=350)
 
 with tab2:
     st.subheader("Input distribution validation")
-    st.caption("The charts display the theoretical input profiles used by the simulation.")
-
-    st.markdown("### Customer group-size distribution")
-    st.caption("Possible party sizes and their normalized probabilities. These values determine how many customers arrive together in each group.")
-    if len(party_values) != len(party_probs) or not party_values or any(size <= 0 for size in party_values) or any(prob < 0 for prob in party_probs) or sum(party_probs) <= 0:
-        st.error("Group sizes must be positive integers with matching non-negative probabilities whose sum is greater than zero.")
-    else:
-        normalized_party_probs = [prob / sum(party_probs) for prob in party_probs]
-        group_profile = pd.DataFrame({
-            "Group size (customers)": party_values,
-            "Theoretical probability": normalized_party_probs,
-        })
-        group_fig = px.bar(
-            group_profile, x="Group size (customers)", y="Theoretical probability",
-            title="Possible customer group sizes",
-        )
-        group_fig.update_layout(xaxis=dict(dtick=1), yaxis=dict(tickformat=".0%"))
-        st.plotly_chart(group_fig, use_container_width=True)
-        st.dataframe(group_profile, hide_index=True, use_container_width=True)
-
-    profiles=[("Group inter-arrival",arrivals),( "Order taking",order),("Food preparation",cook),("Food serving",serve),("Dining",dining),("Table cleaning",cleaning)]
-    for label,spec in profiles:
-        kind,mean,std,low,high,values,probs=spec
-        profile=distribution_profile(kind,mean,std,low,high,values,probs)
-        fig=px.line(profile,x="Value",y="Theoretical probability",markers=(kind=="Custom"),title=f"{label} — {kind}")
-        if kind in ("Uniform","Custom","Fixed"):
-            fig=px.bar(profile,x="Value",y="Theoretical probability",title=f"{label} — {kind}")
-        st.plotly_chart(fig,use_container_width=True)
-        st.dataframe(profile,hide_index=True,use_container_width=True)
+    profiles = [("Customer inter-arrival", arrivals), ("Order taking", order),
+        ("Food preparation", cook), ("Food serving", serve), ("Dining", dining),
+        ("Table cleaning", cleaning), ("Delivery travel time", delivery_time)]
+    for label, spec in profiles:
+        kind, mean, std, low, high, values, probs = spec
+        profile = distribution_profile(kind, mean, std, low, high, values, probs)
+        fig = px.line(profile, x="Value", y="Theoretical probability", markers=(kind == "Custom"), title=f"{label} — {kind}")
+        if kind in ("Uniform", "Custom", "Fixed"):
+            fig = px.bar(profile, x="Value", y="Theoretical probability", title=f"{label} — {kind}")
+        st.plotly_chart(fig, use_container_width=True)
+        st.dataframe(profile, hide_index=True, use_container_width=True)
 
 with tab3:
     st.subheader("Policy comparison")
-    st.write("Define two complete restaurant policies independently. Each policy includes its operating period, seating capacity, staffing, customer group-size model, arrival model, and all service-time distributions. Both policies use matched replication seeds for a fair comparison.")
-
-    def restaurant_policy_editor(label, prefix, defaults):
+    st.write("Compare two independent operating policies. Each policy controls its tables, staffing, delivery share, customer arrival process, and service-time distributions. Both policies use matched replication seeds.")
+    def policy_editor(label, prefix, defaults):
         with st.expander(label, expanded=False):
             left, right = st.columns(2)
             with left:
-                st.markdown("**Operating setup and resources**")
-                p_horizon_hours = st.number_input("Operating period (hours)", 1, None, int(defaults.horizon / 60), 1, key=f"{prefix}_horizon")
-                p_tables2 = st.number_input("2-seat tables", 0, None, int(defaults.tables_2), key=f"{prefix}_tables2")
-                p_tables4 = st.number_input("4-seat tables", 0, None, int(defaults.tables_4), key=f"{prefix}_tables4")
-                p_tables6 = st.number_input("6-seat tables", 0, None, int(defaults.tables_6), key=f"{prefix}_tables6")
-                p_waiters = st.number_input("Waiters", 1, None, int(defaults.waiters), key=f"{prefix}_waiters")
-                p_chefs = st.number_input("Chefs", 1, None, int(defaults.chefs), key=f"{prefix}_chefs")
-                st.markdown("**Customer arrivals and group sizes**")
-                arrival_defaults = (defaults.arrival_distribution, defaults.arrival_mean, defaults.arrival_std, defaults.arrival_min, defaults.arrival_max, defaults.arrival_custom_values, defaults.arrival_custom_probabilities)
-                p_arrival = distribution_controls("Group inter-arrival time", f"{prefix}_arrival", arrival_defaults)
-                gv = st.text_input("Possible group sizes", ", ".join(map(str, defaults.group_values)), key=f"{prefix}_group_values")
-                gp = st.text_input("Group-size probabilities", ", ".join(map(str, defaults.group_probabilities)), key=f"{prefix}_group_probs")
-                try:
-                    p_group_values = tuple(int(x.strip()) for x in gv.split(",") if x.strip())
-                    p_group_probs = tuple(float(x.strip()) for x in gp.split(",") if x.strip())
-                except ValueError:
-                    st.error(f"{label}: group sizes must be integers and probabilities numeric.")
-                    st.stop()
+                ph = st.number_input("Operating period (hours)", 1, None, int(defaults.horizon / 60), 1, key=prefix+"_h")
+                pt = st.number_input("Number of tables", 0, None, defaults.tables, key=prefix+"_t")
+                pw = st.number_input("Waiters", 1, None, defaults.waiters, key=prefix+"_w")
+                pc = st.number_input("Chefs", 1, None, defaults.chefs, key=prefix+"_c")
+                pdw = st.number_input("Delivery workers", 1, None, defaults.delivery_staff, key=prefix+"_dw")
+                pp = st.slider("Delivery order probability", 0.0, 1.0, float(defaults.delivery_probability), 0.05, key=prefix+"_p")
+                ad = (defaults.arrival_distribution, defaults.arrival_mean, defaults.arrival_std, defaults.arrival_min, defaults.arrival_max, defaults.arrival_custom_values, defaults.arrival_custom_probabilities)
+                pa = distribution_controls("Customer inter-arrival", prefix+"_arrival", ad)
             with right:
-                st.markdown("**Service-time distributions**")
-                service_specs = {}
-                for field, title in (("order", "Order taking"), ("cook", "Food preparation"), ("serve", "Food serving"), ("dining", "Dining"), ("cleaning", "Table cleaning")):
-                    d = {
-                        "order": (defaults.order_distribution, defaults.order_mean, defaults.order_std, defaults.order_min, defaults.order_max, defaults.order_custom_values, defaults.order_custom_probabilities),
-                        "cook": (defaults.cook_distribution, defaults.cook_mean, defaults.cook_std, defaults.cook_min, defaults.cook_max, defaults.cook_custom_values, defaults.cook_custom_probabilities),
-                        "serve": (defaults.serve_distribution, defaults.serve_mean, defaults.serve_std, defaults.serve_min, defaults.serve_max, defaults.serve_custom_values, defaults.serve_custom_probabilities),
-                        "dining": (defaults.dining_distribution, defaults.dining_mean, defaults.dining_std, defaults.dining_min, defaults.dining_max, defaults.dining_custom_values, defaults.dining_custom_probabilities),
-                        "cleaning": (defaults.cleaning_distribution, defaults.cleaning_mean, defaults.cleaning_std, defaults.cleaning_min, defaults.cleaning_max, defaults.cleaning_custom_values, defaults.cleaning_custom_probabilities),
-                    }[field]
-                    service_specs[field] = distribution_controls(title, f"{prefix}_{field}", d)
-            updates = {
-                "horizon": float(p_horizon_hours * 60), "tables_2": int(p_tables2), "tables_4": int(p_tables4),
-                "tables_6": int(p_tables6), "waiters": int(p_waiters), "chefs": int(p_chefs),
-                "group_values": p_group_values, "group_probabilities": p_group_probs,
-                "arrival_distribution": p_arrival[0], "arrival_mean": p_arrival[1], "arrival_std": p_arrival[2],
-                "arrival_min": p_arrival[3], "arrival_max": p_arrival[4],
-                "arrival_custom_values": p_arrival[5], "arrival_custom_probabilities": p_arrival[6],
-            }
-            for field, spec in service_specs.items():
-                updates.update({
-                    f"{field}_distribution": spec[0], f"{field}_mean": spec[1], f"{field}_std": spec[2],
-                    f"{field}_min": spec[3], f"{field}_max": spec[4],
-                    f"{field}_custom_values": spec[5], f"{field}_custom_probabilities": spec[6],
-                })
-            return RestaurantConfig(**{**defaults.__dict__, **updates, "seed": int(seed)})
-
-    policy_a = restaurant_policy_editor("Policy A", "restaurant_policy_a", cfg)
-    policy_b_defaults = RestaurantConfig(**{
-        **cfg.__dict__,
-        "tables_2": max(0, cfg.tables_2 + 1),
-        "waiters": min(50, cfg.waiters + 1),
-        "chefs": min(50, cfg.chefs + 1),
-    })
-    policy_b = restaurant_policy_editor("Policy B", "restaurant_policy_b", policy_b_defaults)
-    reps_compare = st.number_input("Replications for each policy", 5, None, 30, 5, key="restaurant_policy_reps")
-
-    if st.button("Compare policies", type="primary", key="restaurant_compare"):
+                specs = {}
+                for field, title in (("order","Order taking"),("cook","Food preparation"),("serve","Food serving"),("dining","Dining"),("cleaning","Table cleaning"),("delivery","Delivery travel time")):
+                    d = tuple(getattr(defaults, field+"_"+suffix) for suffix in ("distribution","mean","std","min","max","custom_values","custom_probabilities"))
+                    specs[field] = distribution_controls(title, prefix+"_"+field, d)
+            updates = {"horizon": ph*60, "tables": pt, "waiters": pw, "chefs": pc,
+                "delivery_staff": pdw, "delivery_probability": pp,
+                "arrival_distribution": pa[0], "arrival_mean": pa[1], "arrival_std": pa[2],
+                "arrival_min": pa[3], "arrival_max": pa[4], "arrival_custom_values": pa[5],
+                "arrival_custom_probabilities": pa[6], "seed": int(seed)}
+            for field, spec in specs.items():
+                for suffix, value in zip(("distribution","mean","std","min","max","custom_values","custom_probabilities"), spec):
+                    updates[field+"_"+suffix] = value
+            return RestaurantConfig(**{**defaults.__dict__, **updates})
+    policy_a = policy_editor("Policy A", "restaurant_policy_a", cfg)
+    policy_b_defaults = RestaurantConfig(**{**cfg.__dict__, "tables": cfg.tables + 1,
+        "waiters": cfg.waiters + 1, "chefs": cfg.chefs + 1,
+        "delivery_staff": cfg.delivery_staff + 1})
+    policy_b = policy_editor("Policy B", "restaurant_policy_b", policy_b_defaults)
+    reps = st.number_input("Replications for each policy", 1, None, 30, 1, key="restaurant_policy_reps")
+    if st.button("Compare policies", type="primary"):
         try:
-            with st.spinner("Running both policies with matched random seeds..."):
-                result = compare_restaurant_configurations({"Policy A": policy_a, "Policy B": policy_b}, int(reps_compare))
-            st.session_state["restaurant_comparison"] = result
+            st.session_state["restaurant_comparison"] = compare_restaurant_configurations(
+                {"Policy A": policy_a, "Policy B": policy_b}, int(reps))
         except ValueError as exc:
             st.error(str(exc))
-
     if "restaurant_comparison" in st.session_state:
         result = st.session_state["restaurant_comparison"]
-        st.subheader("Policy inputs and average results")
         st.dataframe(result, use_container_width=True, hide_index=True)
-        comparison_metrics = [
-            "Mean Groups completed", "Mean Customers served", "Mean Average table waiting time (min)",
-            "Mean Average total time in restaurant (min)", "Mean Table utilization (%)",
-            "Mean Waiter utilization (%)", "Mean Chef utilization (%)", "Mean Throughput (groups/hour)",
-        ]
-        available_metrics = [m for m in comparison_metrics if m in result.columns]
-        plot_data = result[["Configuration"] + available_metrics].melt(id_vars="Configuration", var_name="Metric", value_name="Value")
-        fig = px.bar(plot_data, x="Metric", y="Value", color="Configuration", barmode="group", title="Policy performance comparison")
-        st.plotly_chart(fig, use_container_width=True)
-        st.download_button("Download policy comparison (CSV)", result.to_csv(index=False).encode("utf-8"),
-                           "smartrestaurant_policy_comparison.csv", "text/csv")
+        metrics_to_plot = [x for x in result.columns if x.startswith("Mean ") and result[x].dtype != object]
+        plot = result[["Configuration"] + metrics_to_plot].melt(id_vars="Configuration", var_name="Metric", value_name="Value")
+        st.plotly_chart(px.bar(plot, x="Metric", y="Value", color="Configuration", barmode="group"), use_container_width=True)
+        st.download_button("Download policy comparison (CSV)", result.to_csv(index=False).encode(), "restaurant_policy_comparison.csv", "text/csv")
 
 with tab4:
-    st.subheader("Optimal resource variables finder")
-    st.write("The current restaurant settings are treated as fixed inputs. The finder changes only the number of tables, waiters, and chefs, then selects the lowest-cost combination that meets the service requirements.")
-
-    st.markdown("**Fixed inputs used in the search**")
-    fixed_inputs = [
-        ("Operating period (hours)", cfg.horizon / 60),
-        ("Random seed", cfg.seed),
-        ("Cost per waiter / shift", waiter_cost),
-        ("Cost per chef / shift", chef_cost),
-        ("Group inter-arrival distribution", cfg.arrival_distribution),
-        ("Group inter-arrival mean / fixed value (min)", cfg.arrival_mean),
-        ("Group inter-arrival standard deviation (min)", cfg.arrival_std),
-        ("Group inter-arrival minimum / maximum (min)", f"{cfg.arrival_min:g} / {cfg.arrival_max:g}"),
-        ("Group inter-arrival custom values (min)", fmt(cfg.arrival_custom_values)),
-        ("Group inter-arrival custom probabilities", fmt(cfg.arrival_custom_probabilities)),
-        ("Possible group sizes", fmt(cfg.group_values)),
-        ("Group-size probabilities", fmt(cfg.group_probabilities)),
-    ]
-    for field, label in (("order", "Order taking"), ("cook", "Food preparation"),
-                         ("serve", "Food serving"), ("dining", "Dining"),
-                         ("cleaning", "Table cleaning")):
-        fixed_inputs.extend([
-            (f"{label} distribution", getattr(cfg, f"{field}_distribution")),
-            (f"{label} mean / fixed value (min)", getattr(cfg, f"{field}_mean")),
-            (f"{label} standard deviation (min)", getattr(cfg, f"{field}_std")),
-            (f"{label} minimum / maximum (min)", f"{getattr(cfg, f'{field}_min'):g} / {getattr(cfg, f'{field}_max'):g}"),
-            (f"{label} custom values (min)", fmt(getattr(cfg, f"{field}_custom_values"))),
-            (f"{label} custom probabilities", fmt(getattr(cfg, f"{field}_custom_probabilities"))),
-        ])
-    st.dataframe(pd.DataFrame(fixed_inputs, columns=["Input", "Value"]), hide_index=True, use_container_width=True)
-
-    st.markdown("**Resource search ranges**")
-    table_cols = st.columns(3)
-    with table_cols[0]:
-        table2_min = st.number_input("Minimum 2-seat tables", 0, None, 2, key="opt_table2_min")
-        table2_max = st.number_input("Maximum 2-seat tables", int(table2_min), None, 8, key="opt_table2_max")
-        table2_step = st.number_input("2-seat table step", 1, None, 1, key="opt_table2_step")
-    with table_cols[1]:
-        table4_min = st.number_input("Minimum 4-seat tables", 0, None, 2, key="opt_table4_min")
-        table4_max = st.number_input("Maximum 4-seat tables", int(table4_min), None, 10, key="opt_table4_max")
-        table4_step = st.number_input("4-seat table step", 1, None, 1, key="opt_table4_step")
-    with table_cols[2]:
-        table6_min = st.number_input("Minimum 6-seat tables", 0, None, 0, key="opt_table6_min")
-        table6_max = st.number_input("Maximum 6-seat tables", int(table6_min), None, 5, key="opt_table6_max")
-        table6_step = st.number_input("6-seat table step", 1, None, 1, key="opt_table6_step")
-
-    staff_cols = st.columns(2)
-    with staff_cols[0]:
-        waiter_min = st.number_input("Minimum waiters", 1, None, 1, key="opt_waiter_min")
-        waiter_max = st.number_input("Maximum waiters", int(waiter_min), None, 6, key="opt_waiter_max")
-        waiter_step = st.number_input("Waiter step", 1, None, 1, key="opt_waiter_step")
-    with staff_cols[1]:
-        chef_min = st.number_input("Minimum chefs", 1, None, 1, key="opt_chef_min")
-        chef_max = st.number_input("Maximum chefs", int(chef_min), None, 6, key="opt_chef_max")
-        chef_step = st.number_input("Chef step", 1, None, 1, key="opt_chef_step")
-
-    st.markdown("**Service requirements and operating costs**")
-    target1, target2 = st.columns(2)
-    with target1:
-        max_wait_target = st.number_input("Maximum average table wait (min)", 0.0, None, 10.0, 0.5, key="opt_max_wait")
-        min_throughput_target = st.number_input("Minimum throughput (groups/hour)", 0.0, None, 5.0, 0.5, key="opt_min_throughput")
-    with target2:
-        opt_reps = st.number_input("Replications per candidate", min_value=1, value=20, step=5, key="opt_reps")
-
-    table2_candidates = list(range(int(table2_min), int(table2_max) + 1, int(table2_step)))
-    table4_candidates = list(range(int(table4_min), int(table4_max) + 1, int(table4_step)))
-    table6_candidates = list(range(int(table6_min), int(table6_max) + 1, int(table6_step)))
-    waiter_candidates = list(range(int(waiter_min), int(waiter_max) + 1, int(waiter_step)))
-    chef_candidates = list(range(int(chef_min), int(chef_max) + 1, int(chef_step)))
-    combinations = (len(table2_candidates) * len(table4_candidates) *
-                    len(table6_candidates) * len(waiter_candidates) * len(chef_candidates))
-    st.caption(f"Search size: {combinations:,} resource combinations × {opt_reps} replications = {combinations * opt_reps:,} simulation runs.")
-
-    if st.button("Find optimal resource combination", type="primary", key="restaurant_optimize"):
-        progress = st.progress(0, text="Starting restaurant resource search...")
-        def update_restaurant_progress(completed, total):
-            progress.progress(completed / total, text=f"Evaluating resource combinations: {completed:,} / {total:,}")
+    st.subheader("Optimal policy finder")
+    st.write("Find the least-cost combination of tables and staff that meets the waiting-time and throughput targets. Delivery share and all service distributions remain fixed during the search.")
+    fixed = [("Operating period (hours)", cfg.horizon/60), ("Random seed", cfg.seed),
+        ("Delivery order probability", cfg.delivery_probability), ("Waiter cost / shift", waiter_cost),
+        ("Chef cost / shift", chef_cost), ("Delivery worker cost / shift", delivery_cost),
+        ("Customer inter-arrival distribution", cfg.arrival_distribution)]
+    for field, title in (("order","Order taking"),("cook","Food preparation"),("serve","Food serving"),("dining","Dining"),("cleaning","Table cleaning"),("delivery","Delivery travel time")):
+        fixed.append((title+" distribution", getattr(cfg, field+"_distribution")))
+        fixed.append((title+" mean / fixed value (min)", getattr(cfg, field+"_mean")))
+        fixed.append((title+" standard deviation (min)", getattr(cfg, field+"_std")))
+    st.dataframe(pd.DataFrame(fixed, columns=["Fixed input","Value"]), hide_index=True, use_container_width=True)
+    c1, c2 = st.columns(2)
+    with c1:
+        tmin = st.number_input("Minimum tables", 0, None, 5, key="opt_tmin")
+        tmax = st.number_input("Maximum tables", int(tmin), None, 15, key="opt_tmax")
+        tstep = st.number_input("Table search step", 1, None, 1, key="opt_tstep")
+        wmin = st.number_input("Minimum waiters", 1, None, 1, key="opt_wmin")
+        wmax = st.number_input("Maximum waiters", int(wmin), None, 6, key="opt_wmax")
+        wstep = st.number_input("Waiter search step", 1, None, 1, key="opt_wstep")
+    with c2:
+        cmin = st.number_input("Minimum chefs", 1, None, 1, key="opt_cmin")
+        cmax = st.number_input("Maximum chefs", int(cmin), None, 6, key="opt_cmax")
+        cstep = st.number_input("Chef search step", 1, None, 1, key="opt_cstep")
+        dmin = st.number_input("Minimum delivery workers", 1, None, 1, key="opt_dmin")
+        dmax = st.number_input("Maximum delivery workers", int(dmin), None, 5, key="opt_dmax")
+        dstep = st.number_input("Delivery-worker search step", 1, None, 1, key="opt_dstep")
+    r1, r2, r3 = st.columns(3)
+    with r1:
+        max_wait = st.number_input("Maximum average table wait (min)", 0.0, None, 10.0, 1.0)
+    with r2:
+        min_rate = st.number_input("Minimum throughput (customers/hour)", 0.0, None, 5.0, 1.0)
+    with r3:
+        reps_opt = st.number_input("Replications", 1, None, 5, 1, key="restaurant_opt_reps")
+    candidates = ((int(tmax)-int(tmin))//int(tstep)+1) * ((int(wmax)-int(wmin))//int(wstep)+1) * ((int(cmax)-int(cmin))//int(cstep)+1) * ((int(dmax)-int(dmin))//int(dstep)+1)
+    st.caption(f"Search size: {candidates:,} resource combinations × {int(reps_opt)} replications")
+    if st.button("Find optimal policy", type="primary"):
+        progress = st.progress(0, text="Running simulations: 0 / 0")
+        def update_progress(done, total):
+            progress.progress(done/total if total else 0, text=f"Running simulations: {done:,} / {total:,}")
         try:
-            optimal_result = find_optimal_restaurant_configuration(
-                cfg, (table2_candidates, table4_candidates, table6_candidates), waiter_candidates, chef_candidates,
-                replications=int(opt_reps),
-                waiter_cost=float(waiter_cost), chef_cost=float(chef_cost),
-                max_table_wait=float(max_wait_target),
-                min_throughput=float(min_throughput_target),
-                progress_callback=update_restaurant_progress)
-            progress.progress(1.0, text="Restaurant resource search complete.")
-            st.session_state["restaurant_optimal_result"] = optimal_result
-            st.session_state["restaurant_optimal_targets"] = {
-                "wait": float(max_wait_target),
-                "throughput": float(min_throughput_target)}
+            result = find_optimal_restaurant_configuration(cfg,
+                range(int(tmin),int(tmax)+1,int(tstep)),
+                range(int(wmin),int(wmax)+1,int(wstep)),
+                range(int(cmin),int(cmax)+1,int(cstep)), int(reps_opt),
+                waiter_cost, chef_cost, delivery_cost, max_wait, min_rate,
+                progress_callback=update_progress,
+                delivery_staff_counts=range(int(dmin),int(dmax)+1,int(dstep)))
+            st.session_state["restaurant_optimal"] = result
         except ValueError as exc:
             st.error(str(exc))
-
-    if "restaurant_optimal_result" in st.session_state:
-        optimal_result = st.session_state["restaurant_optimal_result"]
-        if "restaurant_optimal_targets" in st.session_state:
-            targets = st.session_state["restaurant_optimal_targets"]
-            eligible = optimal_result[
-                (optimal_result["Mean table wait (min)"] <= targets["wait"]) &
-                (optimal_result["Mean throughput (groups/hour)"] >= targets["throughput"])]
+    if "restaurant_optimal" in st.session_state:
+        result = st.session_state["restaurant_optimal"]
+        best = result[result["Feasible"]]
+        if not best.empty:
+            st.success("Recommended lowest-cost policy")
+            st.dataframe(best.head(1), use_container_width=True, hide_index=True)
         else:
-            eligible = optimal_result[optimal_result["Feasible"]]
-        if not eligible.empty:
-            best = eligible.sort_values(
-                ["Operating cost / shift", "Mean table wait (min)"]).iloc[0]
-            st.success(
-                f"Best feasible combination: {int(best['2-seat tables'])} small, "
-                f"{int(best['4-seat tables'])} medium, {int(best['6-seat tables'])} large tables; "
-                f"{int(best['Waiters'])} waiters and {int(best['Chefs'])} chefs. "
-                f"Estimated operating cost = {best['Operating cost / shift']:,.2f}; "
-                f"average table wait = {best['Mean table wait (min)']:.2f} min; "
-                f"throughput = {best['Mean throughput (groups/hour)']:.2f} groups/hour.")
-        else:
-            st.warning("No tested combination satisfies both service requirements. Expand the search ranges or relax the targets.")
-
-        st.dataframe(optimal_result, use_container_width=True, hide_index=True)
-        heat_data = optimal_result.copy()
-        heat_data["Staffing"] = heat_data.apply(
-            lambda row: f"{int(row['Waiters'])}W / {int(row['Chefs'])}C", axis=1)
-        heat = heat_data.pivot_table(
-            index="Total tables", columns="Staffing",
-            values="Operating cost / shift", aggfunc="min")
-        fig = px.imshow(
-            heat, aspect="auto", color_continuous_scale="Blues",
-            labels={"x": "Staffing combination", "y": "Total tables",
-                    "color": "Operating cost"},
-            title="Operating cost by table count and staffing")
-        st.plotly_chart(fig, use_container_width=True)
-        st.download_button("Download optimization results (CSV)",
-            optimal_result.to_csv(index=False).encode("utf-8"),
-            "smartrestaurant_optimal_variables.csv", "text/csv")
+            st.warning("No candidate meets both service targets. The closest candidates are shown below.")
+        st.dataframe(result, use_container_width=True, hide_index=True)
+        st.plotly_chart(px.imshow(result.pivot_table(index="Tables", columns="Waiters", values="Mean throughput (customers/hour)", aggfunc="mean"), labels={"color":"Customers/hour"}, title="Throughput by tables and waiters", aspect="auto"), use_container_width=True)
+        st.download_button("Download optimization results (CSV)", result.to_csv(index=False).encode(), "restaurant_optimal_policy.csv", "text/csv")
 
 with tab5:
-    st.subheader("Model explanation and assumptions")
-    st.markdown(r"""
-### 1. Customer arrival and seating
-Customer groups arrive according to a Poisson process. Inter-arrival times are Exponential with mean $1/\lambda$. Each group has a configurable size distribution (1–6 people). The smallest available table that can accommodate the group is assigned. Groups wait in a FIFO table queue when no suitable table is available.
-
-### 2. Service process
-A seated group joins the waiter queue for order taking. The order is transferred to the kitchen FIFO queue, where one available chef prepares it. When ready, the group joins the waiter queue for food serving. Waiters are shared resources: they are occupied only while performing an activity, not throughout the meal.
-
-### 3. Dining and table turnover
-After food is served, the group occupies its table for a sampled dining duration. When dining ends, table cleaning takes place and the table becomes available only after cleaning is complete.
-
-### 4. Random input models
-Group inter-arrival times and order taking, cooking, serving, dining, and cleaning times can use Fixed, Normal (positive-truncated), Uniform, or Custom discrete distributions. Custom probabilities are normalized before sampling.
-
-### 5. Performance measures
-The model reports table, waiter, and chef utilization; time-weighted queue lengths; average table and waiter waiting times; throughput; completed groups; groups not seated by the end of the shift; and total time in the restaurant.
-
-### 6. Experimental design
-Use repeated replications with different random seeds to compare staffing levels and table layouts. Keep the arrival and service assumptions fixed when testing one resource change at a time.
-""")
-    st.subheader("Suggested experiments")
+    st.subheader("Model explanation")
     st.markdown("""
-1. Increase the arrival rate and identify when the table queue begins to grow.
-2. Add waiters while keeping the number of chefs and tables fixed.
-3. Add chefs and observe whether the kitchen queue or waiter queue is the bottleneck.
-4. Compare more small tables with fewer large tables for different party-size mixes.
-5. Compare average waiting time, throughput, and resource utilization as staffing levels change.
-""")
-    st.info("A fixed random seed reproduces a run. Configuration comparison uses repeated replications.")
+    The restaurant is represented as a discrete-event system. Individual customers arrive according to the selected inter-arrival distribution and are randomly assigned to dine-in or delivery.
 
+    **Dine-in flow:** table queue → table assignment → waiter takes the order → kitchen prepares the food → waiter serves the customer → dining → table cleaning → departure.
+
+    **Delivery flow:** kitchen queue → food preparation → delivery queue → delivery worker dispatch → order delivered.
+
+    Waiters, chefs, tables, and delivery workers are limited-capacity resources. Customers may wait in the corresponding queues when all resources are busy. The model records arrivals, completions, waiting times, queue lengths, utilization, and throughput. Arrivals stop at the operating horizon, while customers and orders already admitted are allowed to finish.
+    """)
