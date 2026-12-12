@@ -39,7 +39,7 @@ def reliability_quality_editor(station, prefix, defaults, i):
         out[key + "_distribution"] = kind
         scale = 100.0 if probability else 1.0
         if kind == "Fixed":
-            v = st.number_input(station + " " + ("fixed probability (%)" if probability else "mean (min)"), 0.0 if probability else 0.001, 100.0 if probability else 10000.0, float(mean * scale), 0.5, key=prefix + "_" + station + "_" + key + "_mean")
+            v = st.number_input(station + " " + ("fixed probability (%)" if probability else "fixed value (min)"), 0.0 if probability else 0.001, 100.0 if probability else 10000.0, float(mean * scale), 0.5, key=prefix + "_" + station + "_" + key + "_mean")
             out[key + "_mean"] = v / scale
         elif kind == "Normal":
             m = st.number_input(station + " " + label + " mean" + (" (%)" if probability else " (min)"), 0.0, 100.0 if probability else 10000.0, float(mean * scale), 0.5, key=prefix + "_" + station + "_" + key + "_m")
@@ -127,9 +127,15 @@ with st.sidebar:
             machine_purchase_costs.append(st.number_input(f"{station} purchase cost per machine", 0.0, 10000000.0, [5000.0, 6000.0, 8000.0, 4000.0][i], 100.0, key=f"main_{station}_purchase_cost"))
             working_cost_rates.append(st.number_input(f"{station} working cost per machine-hour", 0.0, 100000.0, [25.0, 30.0, 35.0, 20.0][i], 1.0, key=f"main_{station}_working_cost"))
             repair_cost_rates.append(st.number_input(f"{station} repair cost per downtime-hour", 0.0, 100000.0, [40.0, 45.0, 50.0, 35.0][i], 1.0, key=f"main_{station}_repair_cost"))
-            station_means.append(st.number_input(f"{station} mean processing time (min)", 0.1, 120.0, mean_defaults[i], 0.5, key=f"main_{station}_mean"))
             kind = st.selectbox(f"{station} processing distribution", ["Fixed", "Normal", "Uniform", "Custom"], key=f"main_{station}_dist")
             station_distributions.append(kind)
+            if kind == "Normal":
+                station_mean = st.number_input(f"{station} mean processing time (min)", 0.1, 120.0, mean_defaults[i], 0.5, key=f"main_{station}_mean")
+            elif kind == "Fixed":
+                station_mean = st.number_input(f"{station} fixed processing time (min)", 0.1, 120.0, mean_defaults[i], 0.5, key=f"main_{station}_fixed")
+            else:
+                station_mean = mean_defaults[i]
+            station_means.append(station_mean)
             std_value, lo, hi = [0.6, 0.8, 1.0, 0.4][i], 0.5, 10.0
             values, probs = (1.0, 2.0, 4.0, 6.0, 8.0), (0.1, 0.2, 0.4, 0.2, 0.1)
             if kind == "Fixed":
