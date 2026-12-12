@@ -270,6 +270,10 @@ with tab4:
         ("Group inter-arrival minimum / maximum (min)", f"{cfg.arrival_min:g} / {cfg.arrival_max:g}"),
         ("Group inter-arrival custom values (min)", fmt(cfg.arrival_custom_values)),
         ("Group inter-arrival custom probabilities", fmt(cfg.arrival_custom_probabilities)),
+        ("Current 2-seat tables (mix reference)", cfg.tables_2),
+        ("Current 4-seat tables (mix reference)", cfg.tables_4),
+        ("Current 6-seat tables (mix reference)", cfg.tables_6),
+        ("Current total tables (mix reference)", cfg.tables_2 + cfg.tables_4 + cfg.tables_6),
         ("Possible group sizes", fmt(cfg.group_values)),
         ("Group-size probabilities", fmt(cfg.group_probabilities)),
     ]
