@@ -56,7 +56,7 @@ class FactoryConfig:
     station_repair_uniform_max: tuple[float, ...] = (30.0,) * 4
     station_repair_custom_values: tuple[tuple[float, ...], ...] = ((10.0, 20.0, 30.0),) * 4
     station_repair_custom_probabilities: tuple[tuple[float, ...], ...] = ((0.25, 0.5, 0.25),) * 4
-    station_defect_distributions: tuple[str, ...] = ("Fixed",) * 4
+    station_defect_distributions: tuple[str, ...] = ("Normal",) * 4
     station_defect_stds: tuple[float, ...] = (0.01,) * 4
     station_defect_uniform_min: tuple[float, ...] = (0.0,) * 4
     station_defect_uniform_max: tuple[float, ...] = (0.08,) * 4
