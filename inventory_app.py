@@ -188,7 +188,7 @@ with tab4:
             value=round(float(summary["Total cost"]) * 1.25, 2),
             step=100.0,
             help="Only policies whose average total cost across replications is within this budget can be recommended.",
-            key="opt_budget", None)
+            key="opt_budget")
 
     candidate_count = len(range(int(m_min), int(m_max) + 1, int(m_step))) * len(range(int(n_min), int(n_max) + 1, int(n_step)))
     st.caption(f"Search size: {candidate_count:,} M/N policies × {int(reps)} replications = {candidate_count * int(reps):,} simulation runs.")
