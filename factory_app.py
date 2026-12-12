@@ -525,242 +525,118 @@ with tab3:
 with tab5:
     st.subheader("Model explanation and equations")
     st.markdown(r"""
-### 1. Production system and random inputs
+### 1. Production flow
 
-One product passes through four serial stations in this order:
+Products pass through four serial stations. Each station has parallel machines and one FIFO queue:
 
 $$
-\text{Cutting}\rightarrow\text{Drilling}\rightarrow
-\text{Assembly}\rightarrow\text{Inspection}
+\text{Cutting}\rightarrow\text{Drilling}\rightarrow\text{Assembly}\rightarrow\text{Inspection}
 $$
 
-Each stage has a configurable number of parallel identical machines sharing one FIFO input queue. The machine count is an optimization decision as well as a user input. Let $A_i$ denote the inter-arrival interval between products.
+The simulation schedules arrivals, operation completions, machine failures, and repairs as discrete events. A failed operation is interrupted; the product returns to the front of that station's queue and the operation restarts after repair.
 
-**Normal inter-arrival or processing time (positive-truncated Normal)**
+### 2. Random inputs
+
+Inter-arrival times, processing times, time between failures, and repair durations use the distribution configured for the corresponding input.
+
+**Normal (positive samples):**
 
 $$
 Y\sim\mathcal N(\mu,\sigma^2),\qquad X=Y\mid Y>0
 $$
 
-The simulator repeatedly samples from the Normal distribution until a positive value is obtained (up to 1,000 attempts). For processing at station $i$:
+**Uniform:**
 
 $$
-\mu_i=\text{configured station mean},\qquad
-\sigma_i=\mu_i\,\sigma_i
+X\sim U(a,b)
 $$
 
-where $\sigma_i$ is the configured standard deviation for station $i$.
-
-**Uniform distribution**
+**Custom discrete values:** for values $x_j$ and non-negative weights $w_j$:
 
 $$
-X\sim U(a,b),\qquad
-f_X(x)=\frac{1}{b-a},\quad a\leq x\leq b
+p_j=\frac{w_j}{\sum_k w_k},\qquad P(X=x_j)=p_j
 $$
 
-**Custom discrete distribution**
+Normal samples that are not positive are rejected, with a maximum of 1,000 attempts.
 
-For positive values $x_1,\ldots,x_m$ and non-negative weights $w_i$:
+### 3. Quality check
 
-$$
-p_i=\frac{w_i}{\sum_{j=1}^{m}w_j},\qquad
-P(X=x_i)=p_i
-$$
-
-Each station has its own independent distribution type and parameters: Normal mean and standard deviation, Uniform bounds, or Custom values and probabilities.
-
-### 2. Machine reliability model
-
-Each station independently selects a distribution for its time between failures (MTBF) and repair duration:
-
-- **Normal:** configured mean and standard deviation; non-positive samples are rejected.
-- **Uniform:** configured positive minimum and maximum.
-- **Custom:** discrete values with normalized non-negative weights.
-
-A failure interrupts an active operation. The operation restarts from the beginning after repair; previously completed processing on that product is not retained. The event engine processes arrivals, completions, failures, and repairs in chronological order.
-
-### 3. Quality inspection
-
-The implementation performs the defect check only after the final Inspection station. Its defect probability is sampled from the configured Fixed, Normal (rejection-sampled within $[0,1]$), Uniform on configured bounds in $[0,1]$, or Custom discrete distribution. A separate Bernoulli draw then determines whether the product is scrapped:
-
-$
-P(\text{scrap at }i\mid p_{d,i})=p_{d,i},\qquad
-P(\text{pass at }i\mid p_{d,i})=1-p_{d,i}
-$
-
-### 4. Station performance equations
-
-For station $i$, over simulation horizon $H$:
-
-**Machine utilization**
+Quality is checked after the final Inspection station only. The configured defect probability $p_d$ is sampled, then a Bernoulli trial decides the outcome:
 
 $$
-U_i(\%)=100\times\frac{B_i}{H}
+Z\sim\operatorname{Bernoulli}(p_d)
 $$
 
-where $B_i$ is accumulated machine busy time. If a breakdown interrupts an operation, elapsed processing before failure is included in busy time.
+$Z=1$ means the product is scrapped; otherwise it is completed successfully.
 
-**Downtime**
+### 4. Station performance
+
+For station $i$, let $B_i$ be total busy minutes across its $m_i$ machines, $D_i$ total recorded repair minutes, and $H$ the simulation horizon in minutes.
+
+**Utilization:**
 
 $$
-D_i=\min(H,\text{sum of repair durations recorded at station }i)
+U_i(\%)=100\frac{B_i}{m_iH}
 $$
 
-**Time-weighted average queue length**
+**Reported downtime:**
 
-Let $Q_i(t)$ be the number waiting in station $i$'s FIFO queue (excluding the product in service). The reported average is:
+$$
+D_i^{reported}=\min(m_iH,D_i)
+$$
+
+**Time-weighted average queue length:** with $Q_i(t)$ waiting products (excluding products in service):
 
 $$
 \bar Q_i=\frac{1}{H}\int_0^H Q_i(t)\,dt
 $$
 
-The simulator evaluates this exactly over event intervals as $\sum_k Q_{i,k}(t_{k+1}-t_k)/H$.
+The estimated bottleneck is the station with the largest $\bar Q_i$.
 
-**Bottleneck estimate**
+### 5. Cost
 
-$$
-i^*=\arg\max_i\bar Q_i
-$$
-
-The station with the largest time-weighted average queue is labelled the estimated bottleneck.
-
-### 5. Machine-allocation optimization
-
-The optimizer enumerates integer allocations $(m_1,m_2,m_3,m_4)$ within the selected per-stage and total-machine limits. Each candidate is simulated over multiple replications using matched seeds. It recommends the allocation with the **fewest total machines** whose mean throughput meets the target. Ties are resolved by lower throughput standard deviation, then higher mean throughput. If no allocation meets the target, no feasible recommendation is reported and the tested results are shown.
-
-### 6. Cost model
-
-For station $i$, let $m_i$ be its machine count, $c_i^M$ the purchase cost per machine, $c_i^W$ the working cost per busy machine-hour, $B_i$ total busy minutes, $c_i^R$ repair cost per downtime-hour, and $D_i$ total downtime minutes.
-
-$C_i^M=m_i c_i^M,\quad C_i^W=\frac{B_i}{60}c_i^W,\quad C_i^R=\frac{D_i}{60}c_i^R$
-
-$C_{total}=\sum_i(C_i^M+C_i^W+C_i^R)$
-
-Machine purchase cost is a one-time capital cost per selected machine. Working and repair costs are accumulated over the simulated shift; working cost is charged on busy time and repair cost on downtime.
-
-### 7. System-level performance equations
-
-Let $N_a$ be products that arrive by the horizon, $N_g$ good products completed, and $N_s$ products scrapped.
-
-**Completion rate**
+For station $i$, let $c_i^M$ be purchase cost per machine, $c_i^W$ working cost per hour, and $c_i^R$ repair cost per hour.
 
 $$
-\text{Completion rate}(\%)=100\times\frac{N_g}{N_a}
+C_i^M=m_ic_i^M,\qquad
+C_i^W=\frac{B_i}{60}c_i^W,\qquad
+C_i^R=\frac{D_i}{60}c_i^R
 $$
 
-**Flow time for good product j**
-
 $$
-F_j=t_{j,\text{good completion}}-t_{j,\text{arrival}}
+C_{total}=\sum_i(C_i^M+C_i^W+C_i^R)
 $$
 
-**Average flow time**
+### 6. System performance
+
+Let $N_a$ be arrivals during the horizon, $N_g$ good products completed, and $H$ the horizon in minutes.
 
 $$
-\bar F=\frac{1}{N_g}\sum_{j=1}^{N_g}F_j
+\text{Completion rate}(\%)=100\frac{N_g}{N_a}
 $$
 
-**Throughput**
-
 $$
-\text{Throughput}=
-\frac{N_g}{H/60}\quad\text{products/hour}
+\text{Average flow time}=\frac{1}{N_g}\sum_{j=1}^{N_g}
+(t_{j,completion}-t_{j,arrival})
 $$
 
-**Work-in-process at horizon**
-
 $$
-WIP(H)=\text{number of arrived products not yet completed or scrapped at }H
+\text{Throughput} = \frac{N_g}{H/60}
+\quad\text{products/hour}
 $$
 
-Products still waiting or being processed when the horizon ends remain in WIP.
+WIP at the horizon is the number of arrived products not yet completed or scrapped.
 
-### 8. Configuration/scenario comparison
+### 7. Optimization and scenario comparison
 
-For each configuration and metric $X$, the simulator runs $R$ replications. Replication seeds are matched across configurations (the same seed is used for replication index $r$).
+The machine-allocation search simulates candidate machine counts over multiple replications and checks the throughput and budget constraints shown in the optimizer. Scenario comparisons use matched seeds. For a reported metric $X$ across $R$ replications:
 
 $$
 \bar X=\frac{1}{R}\sum_{r=1}^{R}X_r
 $$
+
 $$
 s_X=\sqrt{\frac{1}{R-1}\sum_{r=1}^{R}(X_r-\bar X)^2}
 $$
-
-The comparison reports the replication mean and sample standard deviation for arrivals, good output, scrap, completion rate, flow time, throughput, and WIP.
 """)
-
-    st.markdown(r"""
-### 9. Implementation-specific formula clarifications
-
-**Quality inspection**
-
-The event engine checks quality only after the final Inspection station. The defect probability is sampled from its configured distribution, followed by a Bernoulli trial:
-
-$$
-p_d \sim F_d
-$$
-
-$$
-Z \sim \operatorname{Bernoulli}(p_d)
-$$
-
-$Z=1$ means the product is scrapped; $Z=0$ means it is completed successfully. Earlier stations do not perform defect checks.
-
-**Machine utilization and downtime**
-
-For station $i$, $m_i$ is its number of parallel machines, $B_i$ is total busy minutes across those machines, and $H$ is the simulation horizon in minutes.
-
-$$
-U_i(\%) = 100 \times \frac{B_i}{m_i H}
-$$
-
-Reported downtime is capped at available machine time:
-
-$$
-D_i = \min\left(m_i H, \sum_{r=1}^{m_i} D_{ir}\right)
-$$
-
-**Station costs**
-
-Let $c_i^M$ be purchase cost per machine, $c_i^W$ working cost per hour, and $c_i^R$ repair cost per hour.
-
-$$
-C_i^M = m_i c_i^M
-$$
-
-$$
-C_i^W = \frac{B_i}{60} c_i^W
-$$
-
-$$
-C_i^R = \frac{\sum_{r=1}^{m_i}D_{ir}}{60} c_i^R
-$$
-
-Total station cost is the sum of these three components.
-
-**Machine failures and interrupted operations**
-
-A failure interrupts the current operation. The elapsed portion is counted as busy time. The product returns to the front of that station's FIFO queue, and the full operation is sampled and restarted after repair. A failure event is ignored if its operation identifier no longer matches the machine's active operation.
-
-**Average queue length and bottleneck**
-
-Let $Q_{ik}$ be the number of products waiting in station $i$'s queue after event $k$, at time $t_k$.
-
-$$
-\bar Q_i = \frac{1}{H}\sum_k Q_{ik}(t_{k+1}-t_k)
-$$
-
-The final interval ends at horizon $H$. Products currently being processed are not included in the queue. The bottleneck is the station with the largest average queue length.
-
-**Completion, throughput, and WIP**
-
-Completion rate is good products completed divided by products arriving during the horizon. Throughput is good products completed divided by horizon hours:
-
-$$
-TH = \frac{N_{completed}}{H/60}
-$$
-
-WIP (work in process) is the number of products still present when the horizon is reached. Arrivals and event processing stop at the horizon; unfinished products remain in WIP.
-    """)
-
     st.info("Use a fixed seed to reproduce a run. Configuration comparison uses repeated runs with matched replication seeds.")
