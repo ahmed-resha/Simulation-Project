@@ -7,7 +7,7 @@ from restaurant_simulation import (
     find_optimal_restaurant_configuration, distribution_profile,
 )
 
-st.set_page_config(page_title="SmartRestaurant | Restaurant Simulator", page_icon="🍽️", layout="wide")
+st.set_page_config(page_title="SmartRestaurant | Restaurant Simulator", layout="wide")
 st.title("SmartRestaurant")
 st.caption("Discrete-event restaurant simulator with dine-in and delivery service")
 st.markdown("Simulate individual customer arrivals, dine-in service, kitchen preparation, and home delivery. Compare operating policies and find a cost-effective staffing and table configuration.")
