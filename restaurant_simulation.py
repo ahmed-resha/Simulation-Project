@@ -198,7 +198,7 @@ def simulate_restaurant(cfg: RestaurantConfig):
             waiter_busy[worker] = True
             wait = now - queued_at
             wait_waiter.append(wait)
-            prefix = "order" if task == "Order taking" else "serve"
+            prefix = "order" if task == "Order taking" else "cleaning" if task == "Table cleaning" else "serve"
             duration = _sample(cfg, rng, prefix)
             customers[cid][task + " start"] = now
             customers[cid][task + " wait"] = wait
@@ -288,11 +288,22 @@ def simulate_restaurant(cfg: RestaurantConfig):
                 update_areas(now)
                 kitchen_queue.append((customer_id, now))
                 start_kitchen_tasks(now)
-            else:
+            elif task == "Serving":
                 customers[customer_id]["Food served"] = now
                 dining = _sample(cfg, rng, "dining")
                 record(now, "Dining started", customer_id, f"Duration {dining:.2f} min")
                 push(now + dining, "dining_done", customer_id)
+            else:
+                table_id = customers[customer_id]["Table"]
+                table = next(t for t in tables if t["id"] == table_id)
+                table["busy"] = False
+                table["busy_time"] += min(now, cfg.horizon) - min(table["busy_since"], cfg.horizon)
+                table["busy_since"] = None
+                customers[customer_id]["Departure"] = now
+                totals["completed"] += 1
+                flow_times.append(now - customers[customer_id]["Arrival"])
+                record(now, "Group departed; table available", customer_id, table_id)
+                seat_waiting_groups(now)
             start_waiter_tasks(now)
         elif kind == "kitchen_done":
             customer_id, chef = payload
@@ -302,21 +313,8 @@ def simulate_restaurant(cfg: RestaurantConfig):
             start_kitchen_tasks(now)
         elif kind == "dining_done":
             customers[payload]["Dining completed"] = now
-            cleaning = _sample(cfg, rng, "cleaning")
-            record(now, "Table cleaning started", payload, f"Duration {cleaning:.2f} min")
-            push(now + cleaning, "cleaning_done", payload)
-        elif kind == "cleaning_done":
-            customer_id = payload
-            table_id = customers[customer_id]["Table"]
-            table = next(t for t in tables if t["id"] == table_id)
-            table["busy"] = False
-            table["busy_time"] += min(now, cfg.horizon) - min(table["busy_since"], cfg.horizon)
-            table["busy_since"] = None
-            customers[customer_id]["Departure"] = now
-            totals["completed"] += 1
-            flow_times.append(now - customers[customer_id]["Arrival"])
-            record(now, "Group departed; table available", customer_id, table_id)
-            seat_waiting_groups(now)
+            record(now, "Dining completed", payload)
+            queue_waiter(now, payload, "Table cleaning")
 
     update_areas(cfg.horizon)
     # Groups still waiting for a table at the end of the shift are counted as lost demand.
