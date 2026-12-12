@@ -564,6 +564,35 @@ $$
 
 The policy finder ranks candidates by average total cost; the service-level target is applied when selecting an eligible policy.
 """)
+
+    st.markdown(r"""
+### 8. Implementation-specific state and timing details
+
+The inventory position used by the policy is on-hand inventory plus units in the future-delivery pipeline:
+$$IP_t=I_t+P_t,$$
+where $I_t$ is on-hand stock and $P_t$ is the sum of outstanding quantities scheduled for later days. On review days (day $t$ divisible by $N$), the order quantity is:
+$$Q_t=\max(0,M-IP_t).$$
+An order with lead time $L_t=0$ is added to stock immediately after that day's demand, holding/shortage, and expiry calculations. A positive-lead-time order is added to the pipeline only when its arrival day is within the simulated horizon; orders due after the horizon are not received during the run.
+
+Demand fulfillment and lost sales are:
+$$F_t=\min(I_t^{avail},D_t),\qquad S_t=D_t-F_t,$$
+$$I_t^{after}=I_t^{avail}-F_t.$$
+The holding-cost basis is this post-demand, pre-expiry on-hand quantity:
+$$C_{h,t}=I_t^{after}c_h.$$
+Shortage is lost rather than backlogged:
+$$C_{s,t}=S_tc_s.$$
+
+For shelf life $L_s>0$, the age of each remaining batch increases by one at the end of the day. A batch expires when its updated age is at least $L_s$:
+$$E_t=\sum_bq_{b,t}\mathbf1(a_{b,t}+1\geq L_s),\qquad C_{e,t}=E_tc_e.$$
+Expiry is disabled when $L_s=0$. Inventory is consumed oldest-batch-first (FIFO).
+
+The daily row's ending on-hand and inventory-position values are recorded after any review-day zero-lead-time receipt. Average ending inventory is the arithmetic mean of these recorded daily on-hand balances:
+$$\bar I_{end}=\frac1T\sum_{t=1}^TI_t^{recorded}.$$
+The maximum inventory position is the maximum recorded on-hand-plus-pipeline value. Service level is a **unit fill rate**, not the fraction of days without stockout:
+$$SL(\%)=100\frac{\sum_tF_t}{\sum_tD_t},$$
+and is defined as 100% when total demand is zero. Stockout days count days with $S_t>0$.
+""")
+
     st.subheader("Suggested experiments")
     st.markdown("""
 1. Compare Normal, Uniform, and custom demand distributions.
