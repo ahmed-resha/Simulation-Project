@@ -19,7 +19,7 @@ with st.sidebar:
     review = st.slider("Review interval N (days)", 1, 30, 7)
 
     st.header("Customer demand distribution")
-    demand_dist = st.selectbox("Demand distribution", ["Fixed", "Normal", "Uniform", "Custom"])
+    demand_dist = st.selectbox("Demand distribution", ["Normal", "Fixed", "Uniform", "Custom"])
     demand_custom_values, demand_custom_probabilities = (5, 10, 15, 20), (0.1, 0.4, 0.4, 0.1)
     if demand_dist == "Fixed":
         demand_mean = st.number_input("Fixed daily demand (units)", 0, 1000, 10, 1)
@@ -49,7 +49,7 @@ with st.sidebar:
         st.caption("Enter matching non-negative integer values and probabilities. Probabilities are normalized automatically.")
 
     st.header("Supplier lead-time distribution")
-    lead_dist = st.selectbox("Lead-time distribution", ["Fixed", "Normal", "Uniform", "Custom"])
+    lead_dist = st.selectbox("Lead-time distribution", ["Normal", "Fixed", "Uniform", "Custom"])
     lead_custom_values, lead_custom_probabilities = (1, 2, 3, 4, 5), (0.1, 0.2, 0.4, 0.2, 0.1)
     if lead_dist == "Fixed":
         lead_mean = st.number_input("Fixed lead time (days)", 0, 365, 3, 1)
