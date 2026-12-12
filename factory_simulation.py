@@ -90,6 +90,10 @@ def sample_distribution(
 ) -> float:
     """Sample a positive duration from Normal, Uniform, or a user-defined discrete PMF."""
     kind = distribution.strip().lower()
+    if kind == "fixed":
+        if not np.isfinite(mean) or mean <= 0:
+            raise ValueError(f"{label}: fixed duration must be positive.")
+        return float(mean)
     if kind == "normal":
         if std < 0:
             raise ValueError(f"{label}: standard deviation cannot be negative.")
@@ -110,7 +114,7 @@ def sample_distribution(
         probs = np.asarray(custom_probabilities, dtype=float)
         probs /= probs.sum()
         return float(rng.choice(np.asarray(custom_values, dtype=float), p=probs))
-    raise ValueError(f"{label}: choose Normal, Uniform, or Custom.")
+    raise ValueError(f"{label}: choose Fixed, Normal, Uniform, or Custom.")
 
 
 
@@ -122,8 +126,11 @@ def sample_reliability_distribution(
     """Sample a station failure interval, repair duration, or defect probability."""
     kind = distribution.strip().lower()
     if kind == "fixed":
-        if not bounded_probability or not 0 <= mean <= 1:
-            raise ValueError(f"{label}: fixed probability must be between 0 and 1.")
+        if bounded_probability:
+            if not np.isfinite(mean) or not 0 <= mean <= 1:
+                raise ValueError(f"{label}: fixed probability must be between 0 and 1.")
+        elif not np.isfinite(mean) or mean <= 0:
+            raise ValueError(f"{label}: fixed duration must be positive.")
         return float(mean)
     if kind == "normal":
         if std < 0:
@@ -164,6 +171,10 @@ def distribution_profile(
 ) -> pd.DataFrame:
     """Return an exact discrete PMF for Custom or a representative density grid otherwise."""
     kind = distribution.strip().lower()
+    if kind == "fixed":
+        if not np.isfinite(mean) or mean <= 0:
+            raise ValueError(f"{label}: fixed value must be positive.")
+        return pd.DataFrame({"Value": [mean], "Probability": [1.0]})
     if kind == "custom":
         _validate_custom(custom_values, custom_probabilities, label)
         probs = np.asarray(custom_probabilities, dtype=float)
