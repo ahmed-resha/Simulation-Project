@@ -425,7 +425,7 @@ with tab3:
                 p_seed = st.number_input("Base random seed", 0, 999999, int(defaults.seed), key=f"{prefix}_seed")
 
             return FactoryConfig(
-                horizon=float(p_horizon),
+                horizon=float(p_horizon_hours * 60),
                 arrival_distribution=p_arrival_dist, arrival_mean=float(p_arrival_mean), arrival_std=float(p_arrival_std),
                 arrival_min=float(p_arrival_min), arrival_max=float(p_arrival_max),
                 arrival_custom_values=tuple(p_arrival_values), arrival_custom_probabilities=tuple(p_arrival_probs),
