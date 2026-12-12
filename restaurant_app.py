@@ -47,9 +47,9 @@ with st.sidebar:
     chefs = st.number_input("Number of chefs", 1, None, 3)
     delivery_staff = st.number_input("Number of delivery workers", 1, None, 2)
     st.header("Staffing costs")
-    waiter_cost = st.number_input("Cost per waiter / shift", 0.0, None, 100.0, 5.0)
-    chef_cost = st.number_input("Cost per chef / shift", 0.0, None, 120.0, 5.0)
-    delivery_cost = st.number_input("Cost per delivery worker / shift", 0.0, None, 80.0, 5.0)
+    waiter_cost = st.number_input("Hourly salary per waiter", 0.0, None, 100.0, 5.0)
+    chef_cost = st.number_input("Hourly salary per chef", 0.0, None, 120.0, 5.0)
+    delivery_cost = st.number_input("Hourly salary per delivery worker", 0.0, None, 80.0, 5.0)
     st.header("Customer arrivals")
     arrivals = distribution_controls("Time between customer arrivals", "restaurant_arrival", ("Normal", 5.0, 1.5, 2.0, 8.0, (2, 4, 6, 8), (0.1, 0.4, 0.4, 0.1)))
     delivery_arrivals = distribution_controls("Time between delivery order arrivals", "restaurant_delivery_arrival", ("Normal", 8.0, 2.0, 3.0, 13.0, (4, 8, 12), (0.25, 0.5, 0.25)))
@@ -95,7 +95,7 @@ with tab1:
     except ValueError as exc:
         st.error(str(exc))
         st.stop()
-    total_staff_cost_per_hour = (int(waiters) * float(waiter_cost) + int(chefs) * float(chef_cost) + int(delivery_staff) * float(delivery_cost)) / float(horizon_hours)
+    total_staff_cost_per_hour = (int(waiters) * float(waiter_cost) + int(chefs) * float(chef_cost) + int(delivery_staff) * float(delivery_cost))
     metrics = [
         ("Total customers served", f"{summary['Total customers served']:,}"),
         ("Dine-in completed", f"{summary['Dine-in customers completed']:,}"),
@@ -203,8 +203,8 @@ with tab4:
     fixed = [("Operating period (hours)", cfg.horizon/60), ("Random seed", cfg.seed),
         ("Dine-in arrival distribution", cfg.arrival_distribution),
         ("Delivery arrival distribution", cfg.delivery_arrival_distribution),
-        ("Delivery arrival mean / fixed interval (min)", cfg.delivery_arrival_mean), ("Waiter cost / shift", waiter_cost),
-        ("Chef cost / shift", chef_cost), ("Delivery worker cost / shift", delivery_cost),
+        ("Delivery arrival mean / fixed interval (min)", cfg.delivery_arrival_mean), ("Waiter hourly salary", waiter_cost),
+        ("Chef hourly salary", chef_cost), ("Delivery worker hourly salary", delivery_cost),
         ("Customer inter-arrival distribution", cfg.arrival_distribution)]
     for field, title in (("order","Order taking"),("cook","Food preparation"),("serve","Food serving"),("dining","Dining"),("cleaning","Table cleaning"),("delivery","Delivery travel time")):
         fixed.append((title+" distribution", getattr(cfg, field+"_distribution")))
@@ -355,7 +355,7 @@ $$
 
 ### 6. Staffing optimization
 
-For staffing counts of waiters $W$, chefs $C$, and delivery workers $D$, the configured operating cost per shift is:
+For staffing counts of waiters $W$, chefs $C$, and delivery workers $D$, the configured staff cost per hour is:
 
 $$
 C_{staff}=Wc_W+Cc_C+Dc_D
