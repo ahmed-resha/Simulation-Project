@@ -81,7 +81,7 @@ def make_config(**overrides):
     return RestaurantConfig(**args)
 
 cfg = make_config()
-tab1, tab2, tab3, tab4 = st.tabs(["Simulation & results", "Input distributions", "Configuration comparison", "Model explanation"])
+tab1, tab2, tab3, tab4, tab5 = st.tabs(["Simulation & results", "Input distributions", "Configuration comparison", "Optimal policy finder", "Model explanation"])
 
 with tab1:
     try:
@@ -126,6 +126,8 @@ with tab1:
     with st.expander("Inspect customer-group records"):
         st.dataframe(customer_data,use_container_width=True,height=350)
 
+
+with tab4:
     st.subheader("Optimal resource variables finder")
     st.write("The current restaurant settings are treated as fixed inputs. The finder changes only the number of tables, waiters, and chefs, then selects the lowest-cost combination that meets the service requirements.")
 
@@ -230,6 +232,7 @@ with tab1:
         st.download_button("Download optimization results (CSV)",
             optimal_result.to_csv(index=False).encode("utf-8"),
             "smartrestaurant_optimal_variables.csv", "text/csv")
+
 
 
 with tab2:
@@ -407,7 +410,7 @@ with tab4:
             optimal_result.to_csv(index=False).encode("utf-8"),
             "smartrestaurant_optimal_variables.csv", "text/csv")
 
-with tab4:
+with tab5:
     st.subheader("Model explanation and assumptions")
     st.markdown(r"""
 ### 1. Customer arrival and seating
