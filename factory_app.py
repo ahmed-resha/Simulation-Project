@@ -79,7 +79,7 @@ with st.sidebar:
     st.header("Simulation settings")
     seed = st.number_input("Random seed", 0, None, 42, key="factory_seed")
     st.header("Simulation horizon")
-    horizon_hours = st.slider("Shift duration (hours)", 1, 24, 8, 1)
+    horizon_hours = st.number_input("Shift duration (hours)", 1, None, 8, 1)
 
     st.header("Arrival-time distribution")
     arrival_distribution = st.selectbox("Distribution for time between product arrivals", ["Normal", "Fixed", "Uniform", "Custom"], key="arrival_dist")
@@ -264,7 +264,7 @@ with tab4:
     req1, req2, req3 = st.columns(3)
     with req1:
         target_throughput = st.number_input("Minimum throughput (products/hour)", 1.0, None, max(1.0, float(summary["Throughput (products/hour)"])), 1.0, key="factory_opt_target")
-        opt_reps = st.slider("Replications per allocation", 1, 20, 5, 1, key="factory_opt_reps")
+        opt_reps = st.number_input("Replications per allocation", 1, None, 5, 1, key="factory_opt_reps")
     with req2:
         available_budget = st.number_input("Maximum machine-purchase budget", min_value=0.0,
             value=float(sum(cfg.station_machine_purchase_costs[i] * cfg.station_machine_counts[i] for i in range(len(STATIONS)))),
@@ -448,7 +448,7 @@ with tab3:
         "station_mtbf": tuple(x * 1.2 for x in cfg.station_mtbf),
     })
     config_b = factory_config_editor("Configuration B", "B", config_b_defaults)
-    reps_compare = st.slider("Replications per configuration", 5, 100, 30, 5, key="factory_compare_reps")
+    reps_compare = st.number_input("Replications per configuration", 5, None, 30, 5, key="factory_compare_reps")
 
     if st.button("Compare configurations", type="primary", key="run_factory_config_comparison"):
         with st.spinner("Running matched replications for both configurations..."):
