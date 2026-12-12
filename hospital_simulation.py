@@ -83,7 +83,7 @@ def simulate_hospital(cfg: HospitalConfig):
             mean={"Critical":cfg.critical_mean,"Urgent":cfg.urgent_mean,"Standard":cfg.standard_mean}[p["Triage"]]
             duration=_sample(rng,cfg.treatment_distribution,mean,cfg.treatment_std,cfg.treatment_min,cfg.treatment_max,cfg.treatment_values,cfg.treatment_probabilities,"Treatment")
             p["Treatment duration (min)"]=duration
-            doctor_busy+=1; nurse_busy+=1; busy_minutes+=duration
+            doctor_busy+=1; nurse_busy+=1; busy_minutes+=min(duration,max(0.0,cfg.hours*60-now))
             schedule(now+duration,"discharge",pid)
             logs.append({"Time (min)":now,"Event":"Treatment started","Patient":pid,"Triage":p["Triage"],"Queue length":len(queue)})
     t=_sample(rng,cfg.arrival_distribution,cfg.arrival_mean,cfg.arrival_std,cfg.arrival_min,cfg.arrival_max,cfg.arrival_values,cfg.arrival_probabilities,"Inter-arrival")
