@@ -182,6 +182,14 @@ with tab4:
     with col3:
         reps = st.slider("Replications per candidate", 5, 100, 20, 5, key="opt_reps")
         min_service = st.slider("Minimum service level (%)", 50, 100, 95, 1, key="opt_service")
+        budget = st.number_input(
+            "Maximum average total-cost budget",
+            min_value=0.0,
+            value=round(float(summary["Total cost"]) * 1.25, 2),
+            step=100.0,
+            help="Only policies whose average total cost across replications is within this budget can be recommended.",
+            key="opt_budget",
+        )
 
     if st.button("Find optimal M and N", type="primary", key="run_optimizer"):
         Ms = list(range(int(m_min), int(m_max) + 1, int(m_step)))
@@ -190,14 +198,28 @@ with tab4:
             result = compare_policies(cfg, Ms, Ns, int(reps))
         st.session_state["optimization_results"] = result
         st.session_state["optimization_service_target"] = float(min_service)
+        st.session_state["optimization_budget"] = float(budget)
 
     if "optimization_results" in st.session_state:
         comparison = st.session_state["optimization_results"]
         service_target = st.session_state.get("optimization_service_target", float(min_service))
-        eligible = comparison[comparison["Average service level (%)"] >= service_target]
+        budget_limit = st.session_state.get("optimization_budget", float(budget))
+        service_eligible = comparison[comparison["Average service level (%)"] >= service_target]
+        eligible = service_eligible[service_eligible["Average total cost"] <= budget_limit]
         if len(eligible):
             best = eligible.sort_values("Average total cost").iloc[0]
-            st.success(f"Best feasible policy: M = {int(best['Target M'])}, N = {int(best['Review interval N'])} days | Average total cost = {best['Average total cost']:,.2f} | Average service level = {best['Average service level (%)']:.2f}%")
+            st.success(
+                f"Best feasible policy: M = {int(best['Target M'])}, N = {int(best['Review interval N'])} days | "
+                f"Average total cost = {best['Average total cost']:,.2f} (budget: {budget_limit:,.2f}) | "
+                f"Average service level = {best['Average service level (%)']:.2f}%"
+            )
+        elif len(service_eligible):
+            cheapest = service_eligible.sort_values("Average total cost").iloc[0]
+            st.warning(
+                f"No policy satisfies both constraints. The least-cost policy meeting the service target costs "
+                f"{cheapest['Average total cost']:,.2f}, exceeding the budget by "
+                f"{max(0.0, cheapest['Average total cost'] - budget_limit):,.2f}. Increase the budget or adjust the search range."
+            )
         else:
             st.warning("No tested M/N combination satisfies the service-level requirement. Expand the search range or adjust the fixed system inputs.")
         st.dataframe(comparison, use_container_width=True, hide_index=True)
