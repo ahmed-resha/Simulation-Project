@@ -39,7 +39,7 @@ def distribution_controls(label, prefix, defaults):
 with st.sidebar:
     st.header("Simulation settings")
     seed = st.number_input("Random seed", 0, None, 42, key="restaurant_seed")
-    horizon_hours = st.slider("Restaurant operating period (hours)", 1, 24, 8, 1)
+    horizon_hours = st.number_input("Restaurant operating period (hours)", 1, None, 8, 1)
     st.header("Restaurant resources")
     small_tables = st.number_input("2-seat tables", 0, None, 4)
     medium_tables = st.number_input("4-seat tables", 0, None, 5)
@@ -221,7 +221,7 @@ with tab3:
         "chefs": min(50, cfg.chefs + 1),
     })
     policy_b = restaurant_policy_editor("Policy B", "restaurant_policy_b", policy_b_defaults)
-    reps_compare = st.slider("Replications for each policy", 5, 100, 30, 5, key="restaurant_policy_reps")
+    reps_compare = st.number_input("Replications for each policy", 5, None, 30, 5, key="restaurant_policy_reps")
 
     if st.button("Compare policies", type="primary", key="restaurant_compare"):
         try:
@@ -290,7 +290,7 @@ with tab4:
         cost_waiter = st.number_input("Cost per waiter / shift", 0.0, None, 100.0, 5.0, key="opt_cost_waiter")
     with target3:
         cost_chef = st.number_input("Cost per chef / shift", 0.0, None, 120.0, 5.0, key="opt_cost_chef")
-        opt_reps = st.slider("Replications per candidate", 5, 100, 20, 5, key="opt_reps")
+        opt_reps = st.number_input("Replications per candidate", 5, None, 20, 5, key="opt_reps")
 
     table_candidates = list(range(int(table_min), int(table_max) + 1, int(table_step)))
     waiter_candidates = list(range(int(waiter_min), int(waiter_max) + 1, int(waiter_step)))
