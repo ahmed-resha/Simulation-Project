@@ -212,8 +212,12 @@ with tab4:
     if st.button("Find optimal M and N", type="primary", key="run_optimizer"):
         Ms = list(range(int(m_min), int(m_max) + 1, int(m_step)))
         Ns = list(range(int(n_min), int(n_max) + 1, int(n_step)))
-        with st.spinner("Evaluating M and N combinations using the fixed inputs above..."):
-            result = compare_policies(cfg, Ms, Ns, int(reps))
+        total_runs = len(Ms) * len(Ns) * int(reps)
+        progress = st.progress(0, text="Starting inventory policy search...")
+        def update_inventory_progress(completed, total):
+            progress.progress(completed / total, text=f"Running simulations: {completed:,} / {total:,}")
+        result = compare_policies(cfg, Ms, Ns, int(reps), progress_callback=update_inventory_progress)
+        progress.progress(1.0, text=f"Inventory policy search complete: {total_runs:,} simulation runs.")
         st.session_state["optimization_results"] = result
         st.session_state["optimization_service_target"] = float(min_service)
         st.session_state["optimization_budget"] = float(budget)
