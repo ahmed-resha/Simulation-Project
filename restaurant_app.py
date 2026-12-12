@@ -18,13 +18,13 @@ def distribution_controls(label, prefix, defaults):
     kind = st.selectbox(label + " distribution", choices, index=choices.index(defaults[0]), key=prefix+"_dist")
     mean, std, low, high, values, probs = defaults[1:]
     if kind == "Fixed":
-        mean = st.number_input(label+" fixed duration (min)", 0.1, 300.0, float(mean), 0.5, key=prefix+"_fixed")
+        mean = st.number_input(label+" fixed duration (min)", 0.1, None, float(mean), 0.5, key=prefix+"_fixed")
     elif kind == "Normal":
-        mean = st.number_input(label+" mean (min)", 0.1, 300.0, float(mean), 0.5, key=prefix+"_mean")
-        std = st.number_input(label+" standard deviation (min)", 0.0, 100.0, float(std), 0.5, key=prefix+"_std")
+        mean = st.number_input(label+" mean (min)", 0.1, None, float(mean), 0.5, key=prefix+"_mean")
+        std = st.number_input(label+" standard deviation (min)", 0.0, None, float(std), 0.5, key=prefix+"_std")
     elif kind == "Uniform":
-        low = st.number_input(label+" minimum (min)", 0.1, 300.0, float(low), 0.5, key=prefix+"_min")
-        high = st.number_input(label+" maximum (min)", float(low), 600.0, max(float(low),float(high)), 0.5, key=prefix+"_max")
+        low = st.number_input(label+" minimum (min)", 0.1, None, float(low), 0.5, key=prefix+"_min")
+        high = st.number_input(label+" maximum (min)", float(low), None, max(float(low),float(high)), 0.5, key=prefix+"_max")
     else:
         v = st.text_input(label+" custom values (min)", ", ".join(map(str,values)), key=prefix+"_values")
         p = st.text_input(label+" custom probabilities", ", ".join(map(str,probs)), key=prefix+"_probs")
@@ -38,14 +38,14 @@ def distribution_controls(label, prefix, defaults):
 
 with st.sidebar:
     st.header("Simulation settings")
-    seed = st.number_input("Random seed", 0, 999999, 42, key="restaurant_seed")
+    seed = st.number_input("Random seed", 0, None, 42, key="restaurant_seed")
     horizon_hours = st.slider("Restaurant operating period (hours)", 1, 24, 8, 1)
     st.header("Restaurant resources")
-    small_tables = st.number_input("2-seat tables", 0, 50, 4)
-    medium_tables = st.number_input("4-seat tables", 0, 50, 5)
-    large_tables = st.number_input("6-seat tables", 0, 50, 2)
-    waiters = st.number_input("Number of waiters", 1, 50, 3)
-    chefs = st.number_input("Number of chefs", 1, 50, 3)
+    small_tables = st.number_input("2-seat tables", 0, None, 4)
+    medium_tables = st.number_input("4-seat tables", 0, None, 5)
+    large_tables = st.number_input("6-seat tables", 0, None, 2)
+    waiters = st.number_input("Number of waiters", 1, None, 3)
+    chefs = st.number_input("Number of chefs", 1, None, 3)
     st.header("Customer arrivals")
     arrivals = distribution_controls("Time between group arrivals", "restaurant_arrival", ("Normal",5.0,1.5,2.0,8.0,(2,4,6,8),(0.1,0.4,0.4,0.1)))
     party_values_text = st.text_input("Possible group sizes", "1, 2, 3, 4, 5, 6")
@@ -168,12 +168,12 @@ with tab3:
             left, right = st.columns(2)
             with left:
                 st.markdown("**Operating setup and resources**")
-                p_horizon_hours = st.number_input("Operating period (hours)", 1, 24, int(defaults.horizon / 60), 1, key=f"{prefix}_horizon")
-                p_tables2 = st.number_input("2-seat tables", 0, 50, int(defaults.tables_2), key=f"{prefix}_tables2")
-                p_tables4 = st.number_input("4-seat tables", 0, 50, int(defaults.tables_4), key=f"{prefix}_tables4")
-                p_tables6 = st.number_input("6-seat tables", 0, 50, int(defaults.tables_6), key=f"{prefix}_tables6")
-                p_waiters = st.number_input("Waiters", 1, 50, int(defaults.waiters), key=f"{prefix}_waiters")
-                p_chefs = st.number_input("Chefs", 1, 50, int(defaults.chefs), key=f"{prefix}_chefs")
+                p_horizon_hours = st.number_input("Operating period (hours)", 1, None, int(defaults.horizon / 60), 1, key=f"{prefix}_horizon")
+                p_tables2 = st.number_input("2-seat tables", 0, None, int(defaults.tables_2), key=f"{prefix}_tables2")
+                p_tables4 = st.number_input("4-seat tables", 0, None, int(defaults.tables_4), key=f"{prefix}_tables4")
+                p_tables6 = st.number_input("6-seat tables", 0, None, int(defaults.tables_6), key=f"{prefix}_tables6")
+                p_waiters = st.number_input("Waiters", 1, None, int(defaults.waiters), key=f"{prefix}_waiters")
+                p_chefs = st.number_input("Chefs", 1, None, int(defaults.chefs), key=f"{prefix}_chefs")
                 st.markdown("**Customer arrivals and group sizes**")
                 arrival_defaults = (defaults.arrival_distribution, defaults.arrival_mean, defaults.arrival_std, defaults.arrival_min, defaults.arrival_max, defaults.arrival_custom_values, defaults.arrival_custom_probabilities)
                 p_arrival = distribution_controls("Group inter-arrival time", f"{prefix}_arrival", arrival_defaults)
@@ -268,28 +268,28 @@ with tab4:
     st.markdown("**Resource search ranges**")
     col1, col2, col3 = st.columns(3)
     with col1:
-        table_min = st.number_input("Minimum total tables", 1, 100, 6, key="opt_table_min")
-        table_max = st.number_input("Maximum total tables", int(table_min), 100, 18, key="opt_table_max")
-        table_step = st.number_input("Table step", 1, 25, 2, key="opt_table_step")
+        table_min = st.number_input("Minimum total tables", 1, None, 6, key="opt_table_min")
+        table_max = st.number_input("Maximum total tables", int(table_min), None, 18, key="opt_table_max")
+        table_step = st.number_input("Table step", 1, None, 2, key="opt_table_step")
     with col2:
-        waiter_min = st.number_input("Minimum waiters", 1, 50, 1, key="opt_waiter_min")
-        waiter_max = st.number_input("Maximum waiters", int(waiter_min), 50, 6, key="opt_waiter_max")
-        waiter_step = st.number_input("Waiter step", 1, 10, 1, key="opt_waiter_step")
+        waiter_min = st.number_input("Minimum waiters", 1, None, 1, key="opt_waiter_min")
+        waiter_max = st.number_input("Maximum waiters", int(waiter_min), None, 6, key="opt_waiter_max")
+        waiter_step = st.number_input("Waiter step", 1, None, 1, key="opt_waiter_step")
     with col3:
-        chef_min = st.number_input("Minimum chefs", 1, 50, 1, key="opt_chef_min")
-        chef_max = st.number_input("Maximum chefs", int(chef_min), 50, 6, key="opt_chef_max")
-        chef_step = st.number_input("Chef step", 1, 10, 1, key="opt_chef_step")
+        chef_min = st.number_input("Minimum chefs", 1, None, 1, key="opt_chef_min")
+        chef_max = st.number_input("Maximum chefs", int(chef_min), None, 6, key="opt_chef_max")
+        chef_step = st.number_input("Chef step", 1, None, 1, key="opt_chef_step")
 
     st.markdown("**Service requirements and operating costs**")
     target1, target2, target3 = st.columns(3)
     with target1:
-        max_wait_target = st.number_input("Maximum average table wait (min)", 0.0, 300.0, 10.0, 0.5, key="opt_max_wait")
-        min_throughput_target = st.number_input("Minimum throughput (groups/hour)", 0.0, 500.0, 5.0, 0.5, key="opt_min_throughput")
+        max_wait_target = st.number_input("Maximum average table wait (min)", 0.0, None, 10.0, 0.5, key="opt_max_wait")
+        min_throughput_target = st.number_input("Minimum throughput (groups/hour)", 0.0, None, 5.0, 0.5, key="opt_min_throughput")
     with target2:
-        cost_table = st.number_input("Cost per table / shift", 0.0, 100000.0, 10.0, 1.0, key="opt_cost_table")
-        cost_waiter = st.number_input("Cost per waiter / shift", 0.0, 100000.0, 100.0, 5.0, key="opt_cost_waiter")
+        cost_table = st.number_input("Cost per table / shift", 0.0, None, 10.0, 1.0, key="opt_cost_table")
+        cost_waiter = st.number_input("Cost per waiter / shift", 0.0, None, 100.0, 5.0, key="opt_cost_waiter")
     with target3:
-        cost_chef = st.number_input("Cost per chef / shift", 0.0, 100000.0, 120.0, 5.0, key="opt_cost_chef")
+        cost_chef = st.number_input("Cost per chef / shift", 0.0, None, 120.0, 5.0, key="opt_cost_chef")
         opt_reps = st.slider("Replications per candidate", 5, 100, 20, 5, key="opt_reps")
 
     table_candidates = list(range(int(table_min), int(table_max) + 1, int(table_step)))
