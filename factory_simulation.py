@@ -399,6 +399,7 @@ def find_optimal_machine_counts(
     base: FactoryConfig, target_throughput: float, available_budget: float,
     available_hourly_budget: float, max_machines_per_stage: int | None = None,
     replications: int = 5,
+    machine_ranges: tuple[tuple[int, int, int], ...] | None = None,
 ) -> tuple[pd.DataFrame, dict[str, Any] | None]:
     """Find the least-cost allocation meeting throughput and both budget limits."""
     from itertools import product
@@ -415,10 +416,19 @@ def find_optimal_machine_counts(
         max_machines_per_stage = int(available_budget // cheapest_machine)
     if max_machines_per_stage < 1:
         raise ValueError("Available budget is too low to allocate machines.")
+    if machine_ranges is None:
+        machine_ranges = tuple((1, max_machines_per_stage, 1) for _ in STATIONS)
+    if len(machine_ranges) != len(STATIONS):
+        raise ValueError("Provide a min/max/step range for every station.")
+    search_ranges = []
+    for low, high, step in machine_ranges:
+        if low < 1 or high < low or step < 1:
+            raise ValueError("Machine ranges require min >= 1, max >= min, and step >= 1.")
+        search_ranges.append(range(low, high + 1, step))
     candidates = []
     seed = base.seed
     hours = base.horizon / 60.0
-    for allocation in product(range(1, max_machines_per_stage + 1), repeat=len(STATIONS)):
+    for allocation in product(*search_ranges):
         purchase_cost = float(sum(n * cost for n, cost in zip(allocation, base.station_machine_purchase_costs)))
         if purchase_cost > available_budget:
             continue
