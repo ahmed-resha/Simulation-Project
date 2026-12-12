@@ -400,6 +400,7 @@ def find_optimal_machine_counts(
     available_hourly_budget: float, max_machines_per_stage: int | None = None,
     replications: int = 5,
     machine_ranges: tuple[tuple[int, int, int], ...] | None = None,
+    progress_callback=None,
 ) -> tuple[pd.DataFrame, dict[str, Any] | None]:
     """Find the least-cost allocation meeting throughput and both budget limits."""
     from itertools import product
@@ -428,9 +429,14 @@ def find_optimal_machine_counts(
     candidates = []
     seed = base.seed
     hours = base.horizon / 60.0
+    total_allocations = int(np.prod([len(r) for r in search_ranges]))
+    completed_allocations = 0
     for allocation in product(*search_ranges):
         purchase_cost = float(sum(n * cost for n, cost in zip(allocation, base.station_machine_purchase_costs)))
         if purchase_cost > available_budget:
+            completed_allocations += 1
+            if progress_callback:
+                progress_callback(completed_allocations, total_allocations)
             continue
         outcomes = []
         for rep in range(replications):
@@ -455,6 +461,9 @@ def find_optimal_machine_counts(
                            "Purchase budget met": purchase_cost <= available_budget,
                            "Hourly budget met": hourly_operating_cost <= available_hourly_budget,
                            "All constraints met": mean >= target_throughput and hourly_operating_cost <= available_hourly_budget})
+        completed_allocations += 1
+        if progress_callback:
+            progress_callback(completed_allocations, total_allocations)
     results = pd.DataFrame(candidates)
     if results.empty:
         return results, None
