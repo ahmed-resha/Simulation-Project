@@ -687,4 +687,31 @@ $$
 
 The comparison reports the replication mean and sample standard deviation for arrivals, good output, scrap, completion rate, flow time, throughput, and WIP.
 """)
+
+    st.markdown(r"""
+### 9. Implementation-specific formula clarifications
+
+The event engine checks quality **only after the final Inspection station**. The defect probability is sampled from that station's configured distribution and then a Bernoulli trial is performed:
+$$p_d\sim F_d,\qquad Z\sim\operatorname{Bernoulli}(p_d),$$
+where $Z=1$ means scrap and $Z=0$ means a good completion. Earlier stations do not perform defect checks.
+
+For station $i$ with $m_i$ parallel machines, aggregate utilization is:
+$$U_i(\%)=100\frac{B_i}{m_iH},$$
+where $B_i$ is the sum of busy minutes across all machines and $H$ is the shift horizon in minutes. Thus utilization is normalized by the total available machine-minutes, not by one machine.
+
+Aggregate station downtime is capped at available machine time:
+$$D_i=\min(m_iH,\sum_{r=1}^{m_i}D_{ir}).$$
+The cost model uses the accumulated repair minutes before this display cap:
+$$C_i^M=m_ic_i^M,\quad C_i^W=\frac{B_i}{60}c_i^W,\quad
+C_i^R=\frac{\sum_rD_{ir}}{60}c_i^R.$$
+
+A machine failure interrupts its current operation. The elapsed portion is counted as busy time, the product returns to the **front** of that station's FIFO queue, and the full operation is sampled and restarted after repair. A failure event is ignored if its operation identifier no longer matches the machine's active operation.
+
+The queue-area calculation is event-based. If $Q_{ik}$ is the queue length after event $k$ at time $t_k$, then:
+$$\bar Q_i=\frac{1}{H}\sum_k Q_{ik}(t_{k+1}-t_k),$$
+with the final interval ending at $H$. The queue excludes products currently in service. The bottleneck label is the station with the largest $\bar Q_i$.
+
+The system completion rate uses good completed products divided by arrivals during the horizon; throughput uses the same good completions divided by horizon hours. WIP is the number of products still present in the product-state dictionary when the horizon is reached. Arrivals and event processing stop at the horizon; unfinished work remains WIP.
+""")
+
     st.info("Use a fixed seed to reproduce a run. Configuration comparison uses repeated runs with matched replication seeds.")
