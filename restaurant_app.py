@@ -65,17 +65,12 @@ with st.sidebar:
     serve = distribution_controls("Food serving", "restaurant_serve", ("Normal",2.0,0.5,1.0,4.0,(1,2,3),(0.2,0.6,0.2)))
     dining = distribution_controls("Dining", "restaurant_dining", ("Normal",35.0,8.0,20.0,55.0,(25,35,45,55),(0.15,0.4,0.3,0.15)))
     cleaning = distribution_controls("Table cleaning", "restaurant_clean", ("Fixed",4.0,0.0,2.0,6.0,(3,4,5),(0.25,0.5,0.25)), allow_fixed=True)
-    st.header("Operating costs")
-    waiter_cost = st.number_input("Waiter cost per hour", 0.0, 10000.0, 12.0, 1.0)
-    chef_cost = st.number_input("Chef cost per hour", 0.0, 10000.0, 15.0, 1.0)
-    table_cost = st.number_input("Table cost per hour", 0.0, 10000.0, 1.0, 0.5)
 
 def make_config(**overrides):
     args = dict(horizon=float(horizon), seed=int(seed), arrival_mean=float(arrival_mean),
         group_values=party_values, group_probabilities=party_probs,
         tables_2=int(small_tables), tables_4=int(medium_tables), tables_6=int(large_tables),
-        waiters=int(waiters), chefs=int(chefs),
-        waiter_hourly_cost=float(waiter_cost), chef_hourly_cost=float(chef_cost), table_hourly_cost=float(table_cost))
+        waiters=int(waiters), chefs=int(chefs))
     for prefix, spec in (("order",order),("cook",cook),("serve",serve),("dining",dining),("cleaning",cleaning)):
         kind, mean, std, low, high, values, probs = spec
         args.update({prefix+"_distribution":kind, prefix+"_mean":mean, prefix+"_std":std,
@@ -207,7 +202,7 @@ Use repeated replications with different random seeds to compare staffing levels
 2. Add waiters while keeping the number of chefs and tables fixed.
 3. Add chefs and observe whether the kitchen queue or waiter queue is the bottleneck.
 4. Compare more small tables with fewer large tables for different party-size mixes.
-5. Compare average waiting time and throughput against staffing cost.
+5. Compare average waiting time, throughput, and resource utilization as staffing levels change.
 """)
     st.info("A fixed random seed reproduces a run. Configuration comparison uses repeated replications.")
 
