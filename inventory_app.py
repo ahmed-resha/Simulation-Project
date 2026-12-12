@@ -3,6 +3,10 @@ import pandas as pd
 import plotly.express as px
 import plotly.graph_objects as go
 
+
+def fmt(value):
+    return ", ".join(map(str, value)) if isinstance(value, (tuple, list)) else str(value)
+
 from inventory_simulation import Config, simulate, compare_policies, distribution_profile
 
 st.set_page_config(page_title="SmartInventory | Inventory Simulator", page_icon="", layout="wide")
@@ -157,18 +161,30 @@ with tab4:
 
 
     st.markdown("**Fixed inputs used in the search**")
-    fixed_inputs = {
-        "Initial inventory": cfg.initial_stock,
-        "Simulation horizon": cfg.days,
-        "Demand distribution": cfg.demand_distribution,
-        "Demand parameters": (f"fixed={cfg.demand_mean}" if cfg.demand_distribution == "Fixed" else f"mean={cfg.demand_mean}, std={cfg.demand_std}" if cfg.demand_distribution == "Normal" else f"min={cfg.demand_min}, max={cfg.demand_max}"),
-        "Lead-time distribution": cfg.lead_time_distribution,
-        "Lead-time parameters": (f"fixed={cfg.lead_time_mean}" if cfg.lead_time_distribution == "Fixed" else f"mean={cfg.lead_time_mean}, std={cfg.lead_time_std}" if cfg.lead_time_distribution == "Normal" else f"min={cfg.lead_time_min}, max={cfg.lead_time_max}"),
-        "Ordering / delivery cost": f"{cfg.ordering_cost:g} / {cfg.delivery_cost:g}",
-        "Holding / shortage / expiry cost": f"{cfg.holding_cost_per_unit_day:g} / {cfg.shortage_cost_per_unit:g} / {cfg.expiry_cost_per_unit:g}",
-        "Shelf life": cfg.shelf_life_days,
-    }
-    st.dataframe(pd.DataFrame({"Input": list(fixed_inputs.keys()), "Value": list(fixed_inputs.values())}), hide_index=True, use_container_width=True)
+    fixed_inputs = [
+        ("Simulation horizon (days)", cfg.days),
+        ("Initial inventory (units)", cfg.initial_stock),
+        ("Random seed", cfg.seed),
+        ("Demand distribution", cfg.demand_distribution),
+        ("Demand mean / fixed value (units/day)", cfg.demand_mean),
+        ("Demand standard deviation", cfg.demand_std),
+        ("Demand minimum / maximum (units)", f"{cfg.demand_min} / {cfg.demand_max}"),
+        ("Demand custom values (units)", fmt(cfg.demand_custom_values)),
+        ("Demand custom probabilities", fmt(cfg.demand_custom_probabilities)),
+        ("Lead-time distribution", cfg.lead_time_distribution),
+        ("Lead-time mean / fixed value (days)", cfg.lead_time_mean),
+        ("Lead-time standard deviation (days)", cfg.lead_time_std),
+        ("Lead-time minimum / maximum (days)", f"{cfg.lead_time_min} / {cfg.lead_time_max}"),
+        ("Lead-time custom values (days)", fmt(cfg.lead_time_custom_values)),
+        ("Lead-time custom probabilities", fmt(cfg.lead_time_custom_probabilities)),
+        ("Ordering cost per order", cfg.ordering_cost),
+        ("Delivery cost per order", cfg.delivery_cost),
+        ("Holding cost per unit per day", cfg.holding_cost_per_unit_day),
+        ("Shortage cost per unit", cfg.shortage_cost_per_unit),
+        ("Expiry cost per unit", cfg.expiry_cost_per_unit),
+        ("Shelf life (days)", cfg.shelf_life_days),
+    ]
+    st.dataframe(pd.DataFrame(fixed_inputs, columns=["Input", "Value"]), hide_index=True, use_container_width=True)
 
     col1, col2, col3 = st.columns(3)
     with col1:
@@ -259,7 +275,7 @@ with tab3:
     st.write("Define two complete policies independently. Each policy includes its initial inventory, M, N, demand model, supplier lead-time model, cost structure, and shelf life. Both policies use matching replication seeds to make the comparison fair.")
 
     def policy_editor(label, prefix, defaults):
-        with st.expander(label, expanded=(prefix == "A")):
+        with st.expander(label, expanded=False):
             left, right = st.columns(2)
             with left:
                 p_initial = st.number_input("Initial inventory", 0, None, int(defaults.initial_stock), key=f"{prefix}_initial")
