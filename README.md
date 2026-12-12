@@ -10,7 +10,7 @@ A discrete-event simulation of a four-stage manufacturing line:
 
 ### Run SmartFactory
 ```bash
-pip install -r requirements.txt
+pip install -r requirements.txt # only needed once
 streamlit run manufacturing_app.py
 ```
 
