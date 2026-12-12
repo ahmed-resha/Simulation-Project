@@ -52,9 +52,9 @@ class RestaurantConfig:
     dining_max: float = 55.0
     dining_custom_values: Tuple[float, ...] = (25.0, 35.0, 45.0, 55.0)
     dining_custom_probabilities: Tuple[float, ...] = (0.15, 0.4, 0.3, 0.15)
-    cleaning_distribution: str = "Fixed"
+    cleaning_distribution: str = "Normal"
     cleaning_mean: float = 4.0
-    cleaning_std: float = 0.0
+    cleaning_std: float = 1.0
     cleaning_min: float = 2.0
     cleaning_max: float = 6.0
     cleaning_custom_values: Tuple[float, ...] = (3.0, 4.0, 5.0)
