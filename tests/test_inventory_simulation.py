@@ -6,6 +6,17 @@ from inventory_simulation import Config, distribution_profile, sample_demand, sa
 
 
 class StockCustomDistributionTests(unittest.TestCase):
+    def test_fixed_demand_and_lead_time_are_exact(self):
+        cfg = Config(demand_distribution="Fixed", demand_mean=8,
+                     lead_time_distribution="Fixed", lead_time_mean=3)
+        rng = np.random.default_rng(4)
+        self.assertEqual({sample_demand(rng, cfg) for _ in range(30)}, {8})
+        self.assertEqual({sample_lead_time(rng, cfg) for _ in range(30)}, {3})
+        demand_profile = distribution_profile("Fixed", 8, 0, 0, 0)
+        lead_profile = distribution_profile("Fixed", 3, 0, 0, 0)
+        self.assertEqual(demand_profile.to_dict("records"), [{"Value": 8, "Theoretical probability": 1.0}])
+        self.assertEqual(lead_profile.to_dict("records"), [{"Value": 3, "Theoretical probability": 1.0}])
+
     def test_custom_demand_samples_only_configured_values(self):
         cfg = Config(demand_distribution="Custom",
                      demand_custom_values=(2, 7, 12),
