@@ -541,9 +541,9 @@ Inter-arrival times, processing times, time between failures, and repair duratio
 
 **Fixed:**
 
-$
+$$
 X=c
-$
+$$
 
 The configured value is returned every time. For a fixed defect probability, $c$ must be between 0 and 1.
 
