@@ -270,10 +270,6 @@ with tab4:
         ("Group inter-arrival minimum / maximum (min)", f"{cfg.arrival_min:g} / {cfg.arrival_max:g}"),
         ("Group inter-arrival custom values (min)", fmt(cfg.arrival_custom_values)),
         ("Group inter-arrival custom probabilities", fmt(cfg.arrival_custom_probabilities)),
-        ("Current 2-seat tables (mix reference)", cfg.tables_2),
-        ("Current 4-seat tables (mix reference)", cfg.tables_4),
-        ("Current 6-seat tables (mix reference)", cfg.tables_6),
-        ("Current total tables (mix reference)", cfg.tables_2 + cfg.tables_4 + cfg.tables_6),
         ("Possible group sizes", fmt(cfg.group_values)),
         ("Group-size probabilities", fmt(cfg.group_probabilities)),
     ]
@@ -291,16 +287,26 @@ with tab4:
     st.dataframe(pd.DataFrame(fixed_inputs, columns=["Input", "Value"]), hide_index=True, use_container_width=True)
 
     st.markdown("**Resource search ranges**")
-    col1, col2, col3 = st.columns(3)
-    with col1:
-        table_min = st.number_input("Minimum total tables", 1, None, 6, key="opt_table_min")
-        table_max = st.number_input("Maximum total tables", int(table_min), None, 18, key="opt_table_max")
-        table_step = st.number_input("Table step", 1, None, 2, key="opt_table_step")
-    with col2:
+    table_cols = st.columns(3)
+    with table_cols[0]:
+        table2_min = st.number_input("Minimum 2-seat tables", 0, None, 2, key="opt_table2_min")
+        table2_max = st.number_input("Maximum 2-seat tables", int(table2_min), None, 8, key="opt_table2_max")
+        table2_step = st.number_input("2-seat table step", 1, None, 1, key="opt_table2_step")
+    with table_cols[1]:
+        table4_min = st.number_input("Minimum 4-seat tables", 0, None, 2, key="opt_table4_min")
+        table4_max = st.number_input("Maximum 4-seat tables", int(table4_min), None, 10, key="opt_table4_max")
+        table4_step = st.number_input("4-seat table step", 1, None, 1, key="opt_table4_step")
+    with table_cols[2]:
+        table6_min = st.number_input("Minimum 6-seat tables", 0, None, 0, key="opt_table6_min")
+        table6_max = st.number_input("Maximum 6-seat tables", int(table6_min), None, 5, key="opt_table6_max")
+        table6_step = st.number_input("6-seat table step", 1, None, 1, key="opt_table6_step")
+
+    staff_cols = st.columns(2)
+    with staff_cols[0]:
         waiter_min = st.number_input("Minimum waiters", 1, None, 1, key="opt_waiter_min")
         waiter_max = st.number_input("Maximum waiters", int(waiter_min), None, 6, key="opt_waiter_max")
         waiter_step = st.number_input("Waiter step", 1, None, 1, key="opt_waiter_step")
-    with col3:
+    with staff_cols[1]:
         chef_min = st.number_input("Minimum chefs", 1, None, 1, key="opt_chef_min")
         chef_max = st.number_input("Maximum chefs", int(chef_min), None, 6, key="opt_chef_max")
         chef_step = st.number_input("Chef step", 1, None, 1, key="opt_chef_step")
@@ -313,17 +319,20 @@ with tab4:
     with target2:
         opt_reps = st.number_input("Replications per candidate", 5, None, 20, 5, key="opt_reps")
 
-    table_candidates = list(range(int(table_min), int(table_max) + 1, int(table_step)))
+    table2_candidates = list(range(int(table2_min), int(table2_max) + 1, int(table2_step)))
+    table4_candidates = list(range(int(table4_min), int(table4_max) + 1, int(table4_step)))
+    table6_candidates = list(range(int(table6_min), int(table6_max) + 1, int(table6_step)))
     waiter_candidates = list(range(int(waiter_min), int(waiter_max) + 1, int(waiter_step)))
     chef_candidates = list(range(int(chef_min), int(chef_max) + 1, int(chef_step)))
-    combinations = len(table_candidates) * len(waiter_candidates) * len(chef_candidates)
-    st.caption(f"Search size: {combinations:,} resource combinations × {opt_reps} replications = {combinations * opt_reps:,} simulation runs. The table-size mix preserves the proportions in the current sidebar settings.")
+    combinations = (len(table2_candidates) * len(table4_candidates) *
+                    len(table6_candidates) * len(waiter_candidates) * len(chef_candidates))
+    st.caption(f"Search size: {combinations:,} resource combinations × {opt_reps} replications = {combinations * opt_reps:,} simulation runs.")
 
     if st.button("Find optimal resource combination", type="primary", key="restaurant_optimize"):
         with st.spinner("Evaluating resource combinations using the fixed inputs above..."):
             try:
                 optimal_result = find_optimal_restaurant_configuration(
-                    cfg, table_candidates, waiter_candidates, chef_candidates,
+                    cfg, (table2_candidates, table4_candidates, table6_candidates), waiter_candidates, chef_candidates,
                     replications=int(opt_reps),
                     waiter_cost=float(waiter_cost), chef_cost=float(chef_cost),
                     max_table_wait=float(max_wait_target),
