@@ -95,11 +95,13 @@ with tab1:
     except ValueError as exc:
         st.error(str(exc))
         st.stop()
+    total_staff_cost_per_hour = (int(waiters) * float(waiter_cost) + int(chefs) * float(chef_cost) + int(delivery_staff) * float(delivery_cost)) / float(horizon_hours)
     metrics = [
         ("Total customers served", f"{summary['Total customers served']:,}"),
         ("Dine-in completed", f"{summary['Dine-in customers completed']:,}"),
         ("Delivery orders completed", f"{summary['Delivery orders completed']:,}"),
         ("Throughput", f"{summary['Throughput (customers/hour)']:.1f} customers/hr"),
+        ("Total staff cost / hour", f"{total_staff_cost_per_hour:,.2f}"),
     ]
     cols = st.columns(4)
     for col, (label, value) in zip(cols, metrics):
@@ -244,6 +246,7 @@ with tab4:
                 range(int(cmin),int(cmax)+1,int(cstep)), int(reps_opt),
                 waiter_cost, chef_cost, delivery_cost, max_wait, min_rate,
                 progress_callback=update_progress,
+                max_staff_cost_per_hour=float(max_staff_cost_per_hour),
                 delivery_staff_counts=range(int(dmin),int(dmax)+1,int(dstep)))
             st.session_state["restaurant_optimal"] = result
         except ValueError as exc:
