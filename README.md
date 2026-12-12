@@ -65,7 +65,7 @@ The inventory simulation is available in `inventory_app.py`, with its model in `
 ### Run SmartStock
 ```bash
 pip install -r requirements.txt
-streamlit run stock_app.py
+streamlit run inventory_app.py
 ```
 
 ### Features
@@ -96,7 +96,7 @@ streamlit run restaurant_app.py
 ```
 
 ### Features
-- Exponential customer-group arrivals (Poisson process) and configurable party-size probabilities.
+- Configurable Fixed, Normal, Uniform, and custom discrete distributions for group inter-arrival times, plus configurable party-size probabilities.
 - 2-, 4-, and 6-seat tables; each group is assigned the smallest available table that can accommodate it.
 - Separate waiter and chef resource pools with FIFO service queues.
 - Full service flow: arrival, seating, order taking, food preparation, serving, dining, cleaning, and table release.
@@ -107,7 +107,7 @@ streamlit run restaurant_app.py
 - Four-section interface matching the other project applications: **Simulation & results**, **Input distributions**, **Configuration comparison**, and **Model explanation**.
 
 ### Model assumptions
-- Customer groups arrive during the configured operating horizon. Inter-arrival times are Exponential.
+- Customer groups arrive during the configured operating horizon using the selected Fixed, Normal, Uniform, or Custom inter-arrival distribution.
 - Group sizes are sampled from the configured discrete probability distribution.
 - Tables are assigned in FIFO group-arrival order, using the smallest free table with sufficient capacity.
 - Waiters are shared resources and are occupied only during order taking, food serving, and table cleaning.
