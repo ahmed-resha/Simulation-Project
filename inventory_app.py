@@ -19,9 +19,13 @@ with st.sidebar:
     review = st.slider("Review interval N (days)", 1, 30, 7)
 
     st.header("Customer demand distribution")
-    demand_dist = st.selectbox("Demand distribution", ["Normal", "Uniform", "Custom"])
+    demand_dist = st.selectbox("Demand distribution", ["Fixed", "Normal", "Uniform", "Custom"])
     demand_custom_values, demand_custom_probabilities = (5, 10, 15, 20), (0.1, 0.4, 0.4, 0.1)
-    if demand_dist == "Normal":
+    if demand_dist == "Fixed":
+        demand_mean = st.number_input("Fixed daily demand (units)", 0, 1000, 10, 1)
+        demand_std, demand_min, demand_max = 0.0, 2, 18
+        st.caption("Demand is exactly this whole-number quantity every day.")
+    elif demand_dist == "Normal":
         demand_mean = st.number_input("Demand mean (units/day)", 0.0, 1000.0, 10.0, 0.5)
         demand_std = st.number_input("Demand standard deviation", 0.0, 500.0, 3.0, 0.5)
         demand_min, demand_max = 2, 18
@@ -45,9 +49,13 @@ with st.sidebar:
         st.caption("Enter matching non-negative integer values and probabilities. Probabilities are normalized automatically.")
 
     st.header("Supplier lead-time distribution")
-    lead_dist = st.selectbox("Lead-time distribution", ["Normal", "Uniform", "Custom"])
+    lead_dist = st.selectbox("Lead-time distribution", ["Fixed", "Normal", "Uniform", "Custom"])
     lead_custom_values, lead_custom_probabilities = (1, 2, 3, 4, 5), (0.1, 0.2, 0.4, 0.2, 0.1)
-    if lead_dist == "Normal":
+    if lead_dist == "Fixed":
+        lead_mean = st.number_input("Fixed lead time (days)", 0, 365, 3, 1)
+        lead_std, lead_min, lead_max = 0.0, 1, 5
+        st.caption("Every supplier delivery takes exactly this whole-number number of days.")
+    elif lead_dist == "Normal":
         lead_mean = st.number_input("Lead-time mean (days)", 0.0, 365.0, 3.0, 0.5)
         lead_std = st.number_input("Lead-time standard deviation (days)", 0.0, 100.0, 1.0, 0.5)
         lead_min, lead_max = 1, 5
@@ -230,10 +238,14 @@ with tab3:
                 p_initial = st.number_input("Initial inventory", 0, 10000, int(defaults.initial_stock), key=f"{prefix}_initial")
                 p_m = st.number_input("Target inventory M", 0, 20000, int(defaults.target_level), key=f"{prefix}_m")
                 p_n = st.number_input("Review interval N (days)", 1, 60, int(defaults.review_interval), key=f"{prefix}_n")
-                demand_options = ["Normal", "Uniform", "Custom"]
+                demand_options = ["Fixed", "Normal", "Uniform", "Custom"]
                 p_demand_dist = st.selectbox("Demand distribution", demand_options, index=demand_options.index(defaults.demand_distribution), key=f"{prefix}_demand_dist")
                 p_demand_values, p_demand_probs = defaults.demand_custom_values, defaults.demand_custom_probabilities
-                if p_demand_dist == "Normal":
+                if p_demand_dist == "Fixed":
+                    p_demand_mean = st.number_input("Fixed daily demand", 0, 1000, int(round(defaults.demand_mean)), 1, key=f"{prefix}_demand_fixed")
+                    p_demand_std = defaults.demand_std
+                    p_demand_min, p_demand_max = defaults.demand_min, defaults.demand_max
+                elif p_demand_dist == "Normal":
                     p_demand_mean = st.number_input("Demand mean", 0.0, 1000.0, float(defaults.demand_mean), 0.5, key=f"{prefix}_demand_mean")
                     p_demand_std = st.number_input("Demand standard deviation", 0.0, 500.0, float(defaults.demand_std), 0.5, key=f"{prefix}_demand_std")
                     p_demand_min, p_demand_max = defaults.demand_min, defaults.demand_max
@@ -248,10 +260,14 @@ with tab3:
                     dp = st.text_input("Custom demand probabilities", ", ".join(map(str, defaults.demand_custom_probabilities)), key=f"{prefix}_demand_probs")
                     p_demand_values = tuple(int(x.strip()) for x in dv.split(",") if x.strip())
                     p_demand_probs = tuple(float(x.strip()) for x in dp.split(",") if x.strip())
-                lead_options = ["Normal", "Uniform", "Custom"]
+                lead_options = ["Fixed", "Normal", "Uniform", "Custom"]
                 p_lead_dist = st.selectbox("Lead-time distribution", lead_options, index=lead_options.index(defaults.lead_time_distribution), key=f"{prefix}_lead_dist")
                 p_lead_values, p_lead_probs = defaults.lead_time_custom_values, defaults.lead_time_custom_probabilities
-                if p_lead_dist == "Normal":
+                if p_lead_dist == "Fixed":
+                    p_lead_mean = st.number_input("Fixed lead time", 0, 365, int(round(defaults.lead_time_mean)), 1, key=f"{prefix}_lead_fixed")
+                    p_lead_std = defaults.lead_time_std
+                    p_lead_min, p_lead_max = defaults.lead_time_min, defaults.lead_time_max
+                elif p_lead_dist == "Normal":
                     p_lead_mean = st.number_input("Lead-time mean", 0.0, 365.0, float(defaults.lead_time_mean), 0.5, key=f"{prefix}_lead_mean")
                     p_lead_std = st.number_input("Lead-time standard deviation", 0.0, 100.0, float(defaults.lead_time_std), 0.5, key=f"{prefix}_lead_std")
                     p_lead_min, p_lead_max = defaults.lead_time_min, defaults.lead_time_max
