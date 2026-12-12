@@ -233,44 +233,82 @@ with tab1:
 
 with tab4:
     st.subheader("Optimal machine allocation")
-    st.write("Searches allocations that fit both the machine-purchase budget and hourly manufacturing budget (working + repair costs), while meeting target throughput.")
-    opt1, opt2, opt3 = st.columns(3)
-    with opt1:
-        target_throughput = st.number_input("Target throughput (products/hour)", 1.0, 10000.0, max(1.0, float(summary["Throughput (products/hour)"])), 1.0, key="factory_opt_target")
-    with opt2:
-        available_budget = st.number_input(
-            "Available budget for machine purchases",
-            min_value=float(sum(cfg.station_machine_purchase_costs)),
+    st.write("Find the least-cost machine allocation that meets the throughput target and stays within both budgets. All other factory settings remain fixed.")
+
+    st.markdown("**Fixed inputs used in the search**")
+    fixed_inputs = {
+        "Shift duration": f"{cfg.horizon:g} minutes",
+        "Arrival distribution": cfg.arrival_distribution,
+        "Processing distributions": ", ".join(cfg.station_distributions),
+        "MTBF distributions": ", ".join(cfg.station_mtbf_distributions),
+        "Repair distributions": ", ".join(cfg.station_repair_distributions),
+        "Defect distributions": ", ".join(cfg.station_defect_distributions),
+        "Purchase cost per machine": ", ".join(f"{x:,.2f}" for x in cfg.station_machine_purchase_costs),
+        "Working cost per machine-hour": ", ".join(f"{x:,.2f}" for x in cfg.station_working_cost_per_hour),
+        "Repair cost per downtime-hour": ", ".join(f"{x:,.2f}" for x in cfg.station_repair_cost_per_hour),
+    }
+    st.dataframe(pd.DataFrame({"Input": list(fixed_inputs), "Value": list(fixed_inputs.values())}), hide_index=True, use_container_width=True)
+
+    st.markdown("**Machine-count search ranges**")
+    range_cols = st.columns(4)
+    machine_ranges = []
+    for i, (station, col) in enumerate(zip(STATIONS, range_cols)):
+        with col:
+            st.markdown(f"**{station}**")
+            low = st.number_input("Minimum machines", 1, 100, 1, key=f"factory_opt_{i}_min")
+            high = st.number_input("Maximum machines", int(low), 100, max(int(low), int(cfg.station_machine_counts[i]) * 2), key=f"factory_opt_{i}_max")
+            step = st.number_input("Machine step", 1, 20, 1, key=f"factory_opt_{i}_step")
+            machine_ranges.append((int(low), int(high), int(step)))
+
+    st.markdown("**Performance requirements and budgets**")
+    req1, req2, req3 = st.columns(3)
+    with req1:
+        target_throughput = st.number_input("Minimum throughput (products/hour)", 1.0, 10000.0, max(1.0, float(summary["Throughput (products/hour)"])), 1.0, key="factory_opt_target")
+        opt_reps = st.slider("Replications per allocation", 1, 20, 5, 1, key="factory_opt_reps")
+    with req2:
+        available_budget = st.number_input("Maximum machine-purchase budget", min_value=0.0,
             value=float(sum(cfg.station_machine_purchase_costs[i] * cfg.station_machine_counts[i] for i in range(len(STATIONS)))),
-            step=500.0,
-            key="factory_opt_budget",
-            help="Maximum total purchase cost for the selected machines. Working and repair costs are included when ranking feasible allocations, but do not consume this purchase budget.",
-        )
-    with opt3:
-        available_hourly_budget = st.number_input("Available manufacturing budget per hour (working + repair)", min_value=0.0, value=float((summary["Working cost"] + summary["Repair cost"]) / (cfg.horizon / 60.0)), step=10.0, key="factory_opt_hourly_budget", help="Maximum average working and repair cost per simulated hour. Machine purchases use the separate purchase budget.")
-    opt_reps = st.slider("Optimizer replications per allocation", 1, 20, 3, 1, key="factory_opt_reps")
+            step=500.0, key="factory_opt_budget")
+    with req3:
+        available_hourly_budget = st.number_input("Maximum working + repair cost per hour", min_value=0.0,
+            value=float((summary["Working cost"] + summary["Repair cost"]) / (cfg.horizon / 60.0)),
+            step=10.0, key="factory_opt_hourly_budget")
+
+    candidate_count = 1
+    for low, high, step in machine_ranges:
+        candidate_count *= len(range(low, high + 1, step))
+    st.caption(f"Search size: {candidate_count:,} allocations × {int(opt_reps)} replications each.")
+
     if st.button("Find optimal machine allocation", type="primary", key="factory_find_optimal"):
-        with st.spinner("Evaluating machine-count combinations..."):
+        with st.spinner("Evaluating machine-count combinations against throughput and both budgets..."):
             try:
                 opt_results, recommendation = find_optimal_machine_counts(
                     cfg, float(target_throughput), float(available_budget),
-                    float(available_hourly_budget), replications=int(opt_reps))
+                    float(available_hourly_budget), replications=int(opt_reps),
+                    machine_ranges=tuple(machine_ranges))
                 st.session_state["factory_machine_optimizer_results"] = opt_results
                 st.session_state["factory_machine_optimizer_recommendation"] = recommendation
             except ValueError as exc:
                 st.error(str(exc))
+
     if "factory_machine_optimizer_results" in st.session_state:
         opt_results = st.session_state["factory_machine_optimizer_results"]
         recommendation = st.session_state["factory_machine_optimizer_recommendation"]
         if recommendation:
             st.success("Recommended allocation: " + ", ".join(
-                f"{stage}: {recommendation[stage + ' machines']}" for stage in STATIONS) +
-                f" — {int(recommendation['Total machines'])} machines; expected throughput "
-                f"{recommendation['Mean throughput (products/hour)']:.2f}/hour; estimated total cost "
-                f"{recommendation['Mean total cost']:,.2f}.")
+                f"{stage}: {int(recommendation[stage + ' machines'])}" for stage in STATIONS) +
+                f" | Mean throughput: {recommendation['Mean throughput (products/hour)']:.2f}/hour"
+                f" | Mean total cost: {recommendation['Mean total cost']:,.2f}")
         else:
-            st.warning("No allocation within the selected search limits met the target. The table shows the tested alternatives.")
+            st.warning("No tested allocation satisfies the throughput target and both budget limits. Expand the ranges or budgets.")
         st.dataframe(opt_results, hide_index=True, use_container_width=True)
+        if not opt_results.empty:
+            heat = opt_results.pivot_table(index="Cutting machines", columns="Drilling machines",
+                values="Mean total cost", aggfunc="min")
+            fig = px.imshow(heat, aspect="auto", color_continuous_scale="Blues",
+                labels=dict(x="Drilling machines", y="Cutting machines", color="Mean total cost"),
+                title="Mean total cost by cutting and drilling machine counts")
+            st.plotly_chart(fig, use_container_width=True)
         st.download_button("Download machine allocation search (CSV)",
             opt_results.to_csv(index=False).encode("utf-8"), "factory_machine_allocation_search.csv", "text/csv")
 
