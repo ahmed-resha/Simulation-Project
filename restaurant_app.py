@@ -52,8 +52,8 @@ with st.sidebar:
     delivery_cost = st.number_input("Cost per delivery worker / shift", 0.0, None, 80.0, 5.0)
     st.header("Customer arrivals")
     arrivals = distribution_controls("Time between customer arrivals", "restaurant_arrival", ("Normal", 5.0, 1.5, 2.0, 8.0, (2, 4, 6, 8), (0.1, 0.4, 0.4, 0.1)))
-    delivery_probability = st.slider("Delivery order probability", 0.0, 1.0, 0.3, 0.05)
-    st.caption("Each arrival is one customer. Customers are randomly assigned to dine-in or delivery.")
+    delivery_arrivals = distribution_controls("Time between delivery order arrivals", "restaurant_delivery_arrival", ("Normal", 8.0, 2.0, 3.0, 13.0, (4, 8, 12), (0.25, 0.5, 0.25)))
+    st.caption("Dine-in customers and delivery orders arrive independently, each with its own inter-arrival distribution.")
     st.header("Service-time distributions")
     order = distribution_controls("Order taking", "restaurant_order", ("Normal", 3.0, 0.7, 1.0, 5.0, (2, 3, 4, 5), (0.2, 0.4, 0.3, 0.1)))
     cook = distribution_controls("Food preparation", "restaurant_cook", ("Normal", 12.0, 3.0, 6.0, 18.0, (8, 10, 12, 16), (0.15, 0.3, 0.4, 0.15)))
@@ -66,10 +66,14 @@ with st.sidebar:
 def make_config(**overrides):
     args = dict(horizon=float(horizon_hours * 60), seed=int(seed),
         tables=int(tables), waiters=int(waiters), chefs=int(chefs),
-        delivery_staff=int(delivery_staff), delivery_probability=float(delivery_probability),
+        delivery_staff=int(delivery_staff),
         arrival_distribution=arrivals[0], arrival_mean=arrivals[1], arrival_std=arrivals[2],
         arrival_min=arrivals[3], arrival_max=arrivals[4],
-        arrival_custom_values=arrivals[5], arrival_custom_probabilities=arrivals[6])
+        arrival_custom_values=arrivals[5], arrival_custom_probabilities=arrivals[6],
+        delivery_arrival_distribution=delivery_arrivals[0], delivery_arrival_mean=delivery_arrivals[1],
+        delivery_arrival_std=delivery_arrivals[2], delivery_arrival_min=delivery_arrivals[3],
+        delivery_arrival_max=delivery_arrivals[4], delivery_arrival_custom_values=delivery_arrivals[5],
+        delivery_arrival_custom_probabilities=delivery_arrivals[6])
     for prefix, spec in (("order", order), ("cook", cook), ("serve", serve),
                          ("dining", dining), ("cleaning", cleaning), ("delivery", delivery_time)):
         args.update({prefix + "_distribution": spec[0], prefix + "_mean": spec[1],
@@ -124,7 +128,7 @@ with tab1:
 
 with tab2:
     st.subheader("Input distribution validation")
-    profiles = [("Customer inter-arrival", arrivals), ("Order taking", order),
+    profiles = [("Dine-in customer inter-arrival", arrivals), ("Delivery order inter-arrival", delivery_arrivals), ("Order taking", order),
         ("Food preparation", cook), ("Food serving", serve), ("Dining", dining),
         ("Table cleaning", cleaning), ("Delivery travel time", delivery_time)]
     for label, spec in profiles:
@@ -138,7 +142,7 @@ with tab2:
 
 with tab3:
     st.subheader("Policy comparison")
-    st.write("Compare two independent operating policies. Each policy controls its tables, staffing, delivery share, customer arrival process, and service-time distributions. Both policies use matched replication seeds.")
+    st.write("Compare two independent operating policies. Each policy controls its tables, staffing, separate dine-in and delivery arrival processes, and service-time distributions. Both policies use matched replication seeds.")
     def policy_editor(label, prefix, defaults):
         with st.expander(label, expanded=False):
             left, right = st.columns(2)
@@ -148,19 +152,24 @@ with tab3:
                 pw = st.number_input("Waiters", 1, None, defaults.waiters, key=prefix+"_w")
                 pc = st.number_input("Chefs", 1, None, defaults.chefs, key=prefix+"_c")
                 pdw = st.number_input("Delivery workers", 1, None, defaults.delivery_staff, key=prefix+"_dw")
-                pp = st.slider("Delivery order probability", 0.0, 1.0, float(defaults.delivery_probability), 0.05, key=prefix+"_p")
                 ad = (defaults.arrival_distribution, defaults.arrival_mean, defaults.arrival_std, defaults.arrival_min, defaults.arrival_max, defaults.arrival_custom_values, defaults.arrival_custom_probabilities)
-                pa = distribution_controls("Customer inter-arrival", prefix+"_arrival", ad)
+                pa = distribution_controls("Dine-in customer inter-arrival", prefix+"_arrival", ad)
+                dd = (defaults.delivery_arrival_distribution, defaults.delivery_arrival_mean, defaults.delivery_arrival_std, defaults.delivery_arrival_min, defaults.delivery_arrival_max, defaults.delivery_arrival_custom_values, defaults.delivery_arrival_custom_probabilities)
+                pda = distribution_controls("Delivery order inter-arrival", prefix+"_delivery_arrival", dd)
             with right:
                 specs = {}
                 for field, title in (("order","Order taking"),("cook","Food preparation"),("serve","Food serving"),("dining","Dining"),("cleaning","Table cleaning"),("delivery","Delivery travel time")):
                     d = tuple(getattr(defaults, field+"_"+suffix) for suffix in ("distribution","mean","std","min","max","custom_values","custom_probabilities"))
                     specs[field] = distribution_controls(title, prefix+"_"+field, d)
             updates = {"horizon": ph*60, "tables": pt, "waiters": pw, "chefs": pc,
-                "delivery_staff": pdw, "delivery_probability": pp,
+                "delivery_staff": pdw,
                 "arrival_distribution": pa[0], "arrival_mean": pa[1], "arrival_std": pa[2],
                 "arrival_min": pa[3], "arrival_max": pa[4], "arrival_custom_values": pa[5],
-                "arrival_custom_probabilities": pa[6], "seed": int(seed)}
+                "arrival_custom_probabilities": pa[6],
+                "delivery_arrival_distribution": pda[0], "delivery_arrival_mean": pda[1],
+                "delivery_arrival_std": pda[2], "delivery_arrival_min": pda[3],
+                "delivery_arrival_max": pda[4], "delivery_arrival_custom_values": pda[5],
+                "delivery_arrival_custom_probabilities": pda[6], "seed": int(seed)}
             for field, spec in specs.items():
                 for suffix, value in zip(("distribution","mean","std","min","max","custom_values","custom_probabilities"), spec):
                     updates[field+"_"+suffix] = value
@@ -187,9 +196,11 @@ with tab3:
 
 with tab4:
     st.subheader("Optimal policy finder")
-    st.write("Find the least-cost combination of tables and staff that meets the waiting-time and throughput targets. Delivery share and all service distributions remain fixed during the search.")
+    st.write("Find the least-cost combination of tables and staff that meets the waiting-time and throughput targets. Both arrival processes and all service distributions remain fixed during the search.")
     fixed = [("Operating period (hours)", cfg.horizon/60), ("Random seed", cfg.seed),
-        ("Delivery order probability", cfg.delivery_probability), ("Waiter cost / shift", waiter_cost),
+        ("Dine-in arrival distribution", cfg.arrival_distribution),
+        ("Delivery arrival distribution", cfg.delivery_arrival_distribution),
+        ("Delivery arrival mean / fixed interval (min)", cfg.delivery_arrival_mean), ("Waiter cost / shift", waiter_cost),
         ("Chef cost / shift", chef_cost), ("Delivery worker cost / shift", delivery_cost),
         ("Customer inter-arrival distribution", cfg.arrival_distribution)]
     for field, title in (("order","Order taking"),("cook","Food preparation"),("serve","Food serving"),("dining","Dining"),("cleaning","Table cleaning"),("delivery","Delivery travel time")):
@@ -251,7 +262,7 @@ with tab4:
 with tab5:
     st.subheader("Model explanation")
     st.markdown("""
-    The restaurant is represented as a discrete-event system. Individual customers arrive according to the selected inter-arrival distribution and are randomly assigned to dine-in or delivery.
+    The restaurant is represented as a discrete-event system. Individual dine-in customers and delivery orders arrive independently, each according to its own selected inter-arrival distribution.
 
     **Dine-in flow:** table queue → table assignment → waiter takes the order → kitchen prepares the food → waiter serves the customer → dining → table cleaning → departure.
 
