@@ -104,7 +104,7 @@ cfg = Config(
     shelf_life_days=int(shelf), seed=int(seed),
 )
 
-tab1, tab2, tab3, tab4, tab5 = st.tabs(["Simulation & results", "Input distributions", "Configuration comparison", "Optimal policy finder", "Model explanation"])
+tab1, tab2, tab3, tab4, tab5 = st.tabs(["Simulation & results", "Input distributions", "Policy comparison", "Optimal policy finder", "Model explanation"])
 
 with tab1:
     df, summary = simulate(cfg)
@@ -191,6 +191,9 @@ with tab4:
             key="opt_budget",
         )
 
+    candidate_count = len(range(int(m_min), int(m_max) + 1, int(m_step))) * len(range(int(n_min), int(n_max) + 1, int(n_step)))
+    st.caption(f"Search size: {candidate_count:,} M/N policies × {int(reps)} replications = {candidate_count * int(reps):,} simulation runs.")
+
     if st.button("Find optimal M and N", type="primary", key="run_optimizer"):
         Ms = list(range(int(m_min), int(m_max) + 1, int(m_step)))
         Ns = list(range(int(n_min), int(n_max) + 1, int(n_step)))
@@ -253,7 +256,7 @@ with tab2:
     st.dataframe(lead_profile, hide_index=True, use_container_width=True)
 
 with tab3:
-    st.subheader("Configuration comparison")
+    st.subheader("Policy comparison")
     st.write("Define two complete policies independently. Each policy includes its initial inventory, M, N, demand model, supplier lead-time model, cost structure, and shelf life. Both policies use matching replication seeds to make the comparison fair.")
 
     def policy_editor(label, prefix, defaults):
