@@ -26,7 +26,6 @@ class Config:
     lead_time_custom_values: Tuple[int, ...] = (1, 2, 3, 4, 5)
     lead_time_custom_probabilities: Tuple[float, ...] = (0.1, 0.2, 0.4, 0.2, 0.1)
     ordering_cost: float = 40.0
-    delivery_cost: float = 15.0
     holding_cost_per_unit_day: float = 0.15
     shortage_cost_per_unit: float = 8.0
     expiry_cost_per_unit: float = 2.0
@@ -133,7 +132,7 @@ def simulate(config: Config) -> Tuple[pd.DataFrame, Dict]:
     pipeline: Dict[int, int] = {}
     rows = []
     total_demand = total_fulfilled = total_shortage = 0
-    total_ordering = total_delivery = total_holding = total_shortage_cost = total_expiry_cost = 0.0
+    total_ordering = total_holding = total_shortage_cost = total_expiry_cost = 0.0
     orders_placed = units_ordered = expired_units = stockout_days = 0
     sampled_lead_times = []
     max_inventory = config.initial_stock
@@ -200,7 +199,6 @@ def simulate(config: Config) -> Tuple[pd.DataFrame, Dict]:
                 orders_placed += 1
                 units_ordered += order_qty
                 total_ordering += config.ordering_cost
-                total_delivery += config.delivery_cost
 
         max_inventory = max(max_inventory, on_hand() + sum(pipeline.values()))
         rows.append({
@@ -213,11 +211,11 @@ def simulate(config: Config) -> Tuple[pd.DataFrame, Dict]:
             "Shortage cost": shortage_cost, "Expiry cost": expiry_cost,
         })
 
-    total_cost = total_ordering + total_delivery + total_holding + total_shortage_cost + total_expiry_cost
+    total_cost = total_ordering + total_holding + total_shortage_cost + total_expiry_cost
     service_level = total_fulfilled / total_demand * 100 if total_demand else 100.0
     summary = {
         "Total cost": total_cost, "Ordering cost": total_ordering,
-        "Delivery cost": total_delivery, "Holding cost": total_holding,
+        "Holding cost": total_holding,
         "Shortage cost": total_shortage_cost, "Expiry cost": total_expiry_cost,
         "Orders placed": orders_placed, "Units ordered": units_ordered,
         "Total demand": total_demand, "Units fulfilled": total_fulfilled,
