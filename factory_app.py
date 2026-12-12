@@ -236,18 +236,47 @@ with tab4:
     st.write("Find the least-cost machine allocation that meets the throughput target and stays within both budgets. All other factory settings remain fixed.")
 
     st.markdown("**Fixed inputs used in the search**")
-    fixed_inputs = {
-        "Shift duration": f"{cfg.horizon / 60:g} hours",
-        "Arrival distribution": cfg.arrival_distribution,
-        "Processing distributions": ", ".join(cfg.station_distributions),
-        "MTBF distributions": ", ".join(cfg.station_mtbf_distributions),
-        "Repair distributions": ", ".join(cfg.station_repair_distributions),
-        "Defect distributions": ", ".join(cfg.station_defect_distributions),
-        "Purchase cost per machine": ", ".join(f"{x:,.2f}" for x in cfg.station_machine_purchase_costs),
-        "Working cost per machine-hour": ", ".join(f"{x:,.2f}" for x in cfg.station_working_cost_per_hour),
-        "Repair cost per downtime-hour": ", ".join(f"{x:,.2f}" for x in cfg.station_repair_cost_per_hour),
-    }
-    st.dataframe(pd.DataFrame({"Input": list(fixed_inputs), "Value": list(fixed_inputs.values())}), hide_index=True, use_container_width=True)
+    fixed_inputs = [
+        ("Shift duration (hours)", cfg.horizon / 60),
+        ("Random seed", cfg.seed),
+        ("Arrival distribution", cfg.arrival_distribution),
+        ("Arrival mean / fixed value (min)", cfg.arrival_mean),
+        ("Arrival standard deviation (min)", cfg.arrival_std),
+        ("Arrival minimum / maximum (min)", f"{cfg.arrival_min:g} / {cfg.arrival_max:g}"),
+        ("Arrival custom values (min)", fmt(cfg.arrival_custom_values)),
+        ("Arrival custom probabilities", fmt(cfg.arrival_custom_probabilities)),
+    ]
+    for i, station in enumerate(STATIONS):
+        fixed_inputs.extend([
+            (f"{station} processing distribution", cfg.station_distributions[i]),
+            (f"{station} processing mean / fixed value (min)", [cfg.cutting_mean, cfg.drilling_mean, cfg.assembly_mean, cfg.inspection_mean][i]),
+            (f"{station} processing standard deviation (min)", cfg.station_stds[i]),
+            (f"{station} processing minimum / maximum (min)", f"{cfg.station_uniform_min[i]:g} / {cfg.station_uniform_max[i]:g}"),
+            (f"{station} processing custom values", fmt(cfg.station_custom_values[i])),
+            (f"{station} processing custom probabilities", fmt(cfg.station_custom_probabilities[i])),
+            (f"{station} MTBF distribution", cfg.station_mtbf_distributions[i]),
+            (f"{station} MTBF mean / fixed value (min)", cfg.station_mtbf[i]),
+            (f"{station} MTBF standard deviation (min)", cfg.station_mtbf_stds[i]),
+            (f"{station} MTBF minimum / maximum (min)", f"{cfg.station_mtbf_uniform_min[i]:g} / {cfg.station_mtbf_uniform_max[i]:g}"),
+            (f"{station} MTBF custom values", fmt(cfg.station_mtbf_custom_values[i])),
+            (f"{station} MTBF custom probabilities", fmt(cfg.station_mtbf_custom_probabilities[i])),
+            (f"{station} repair distribution", cfg.station_repair_distributions[i]),
+            (f"{station} repair mean / fixed value (min)", cfg.station_repair_mean[i]),
+            (f"{station} repair standard deviation (min)", cfg.station_repair_stds[i]),
+            (f"{station} repair minimum / maximum (min)", f"{cfg.station_repair_uniform_min[i]:g} / {cfg.station_repair_uniform_max[i]:g}"),
+            (f"{station} repair custom values", fmt(cfg.station_repair_custom_values[i])),
+            (f"{station} repair custom probabilities", fmt(cfg.station_repair_custom_probabilities[i])),
+            (f"{station} defect distribution", cfg.station_defect_distributions[i]),
+            (f"{station} defect mean / fixed probability", cfg.station_defect_probabilities[i]),
+            (f"{station} defect standard deviation", cfg.station_defect_stds[i]),
+            (f"{station} defect minimum / maximum", f"{cfg.station_defect_uniform_min[i]:g} / {cfg.station_defect_uniform_max[i]:g}"),
+            (f"{station} defect custom values", fmt(cfg.station_defect_custom_values[i])),
+            (f"{station} defect custom probabilities", fmt(cfg.station_defect_custom_probabilities[i])),
+            (f"{station} purchase cost per machine", cfg.station_machine_purchase_costs[i]),
+            (f"{station} working cost per machine-hour", cfg.station_working_cost_per_hour[i]),
+            (f"{station} repair cost per downtime-hour", cfg.station_repair_cost_per_hour[i]),
+        ])
+    st.dataframe(pd.DataFrame(fixed_inputs, columns=["Input", "Value"]), hide_index=True, use_container_width=True)
 
     st.markdown("**Machine-count search ranges**")
     range_cols = st.columns(4)
@@ -349,7 +378,7 @@ with tab3:
     st.write("Define Configuration A and Configuration B independently. Each is evaluated with repeated simulation runs using matched random seeds, just like the SmartStock policy comparison.")
 
     def factory_config_editor(label, prefix, defaults):
-        with st.expander(label, expanded=(prefix == "A")):
+        with st.expander(label, expanded=False):
             left, right = st.columns(2)
             with left:
                 st.markdown("**System and arrivals**")
