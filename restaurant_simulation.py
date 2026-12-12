@@ -388,7 +388,7 @@ def compare_restaurant_configurations(configurations: Dict[str, RestaurantConfig
 def find_optimal_restaurant_configuration(base_config: RestaurantConfig, table_counts,
         waiter_counts, chef_counts, replications=5,
         waiter_cost=0.0, chef_cost=0.0, max_table_wait=10.0,
-        min_throughput=0.0):
+        min_throughput=0.0, progress_callback=None):
     """Enumerate table-type and staffing combinations using replicated results.
 
     table_counts may be total-table candidates (legacy) or three candidate
@@ -425,9 +425,18 @@ def find_optimal_restaurant_configuration(base_config: RestaurantConfig, table_c
         combinations = legacy_combinations()
 
     candidates = []
+    if explicit_mix:
+        total_combinations = (len(table_counts[0]) * len(table_counts[1]) * len(table_counts[2]) *
+                              len(waiter_counts) * len(chef_counts))
+    else:
+        total_combinations = len(table_counts) * len(waiter_counts) * len(chef_counts)
+    completed_combinations = 0
     for tables_2, tables_4, tables_6, waiters, chefs in combinations:
         total_tables = tables_2 + tables_4 + tables_6
         if total_tables < 1 or waiters < 1 or chefs < 1:
+            completed_combinations += 1
+            if progress_callback:
+                progress_callback(completed_combinations, total_combinations)
             continue
         cfg = RestaurantConfig(**{
             **base_config.__dict__, "tables_2": tables_2, "tables_4": tables_4,
@@ -454,6 +463,9 @@ def find_optimal_restaurant_configuration(base_config: RestaurantConfig, table_c
             "Wait-target violation (min)": max(0.0, mean_wait - max_table_wait),
             "Throughput-target violation": max(0.0, min_throughput - mean_throughput),
         })
+        completed_combinations += 1
+        if progress_callback:
+            progress_callback(completed_combinations, total_combinations)
     if not candidates:
         raise ValueError("No valid resource combinations were supplied.")
     result = pd.DataFrame(candidates)
