@@ -485,6 +485,7 @@ with tab3:
     })
     config_b = factory_config_editor("Configuration B", "B", config_b_defaults)
     reps_compare = st.number_input("Replications per configuration", 5, None, 30, 5, key="factory_compare_reps")
+    st.caption(f"Total simulations: 2 configurations × {int(reps_compare)} replications = {2 * int(reps_compare):,} simulation runs.")
 
     if st.button("Compare configurations", type="primary", key="run_factory_config_comparison"):
         with st.spinner("Running matched replications for both configurations..."):
