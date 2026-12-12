@@ -16,11 +16,11 @@ st.markdown("Model a four-stage factory, investigate machine breakdowns, identif
 def reliability_quality_editor(station, prefix, defaults, i):
     out = {}
     specs = [
-        ("mtbf", "MTBF", defaults.station_mtbf[i], defaults.station_mtbf_distributions[i], defaults.station_mtbf_stds[i], defaults.station_mtbf_uniform_min[i], defaults.station_mtbf_uniform_max[i], defaults.station_mtbf_custom_values[i], defaults.station_mtbf_custom_probabilities[i], ["Fixed", "Normal", "Uniform", "Custom"], False),
-        ("repair", "Repair duration", defaults.station_repair_mean[i], defaults.station_repair_distributions[i], defaults.station_repair_stds[i], defaults.station_repair_uniform_min[i], defaults.station_repair_uniform_max[i], defaults.station_repair_custom_values[i], defaults.station_repair_custom_probabilities[i], ["Fixed", "Normal", "Uniform", "Custom"], False),
+        ("mtbf", "MTBF", defaults.station_mtbf[i], defaults.station_mtbf_distributions[i], defaults.station_mtbf_stds[i], defaults.station_mtbf_uniform_min[i], defaults.station_mtbf_uniform_max[i], defaults.station_mtbf_custom_values[i], defaults.station_mtbf_custom_probabilities[i], ["Normal", "Fixed", "Uniform", "Custom"], False),
+        ("repair", "Repair duration", defaults.station_repair_mean[i], defaults.station_repair_distributions[i], defaults.station_repair_stds[i], defaults.station_repair_uniform_min[i], defaults.station_repair_uniform_max[i], defaults.station_repair_custom_values[i], defaults.station_repair_custom_probabilities[i], ["Normal", "Fixed", "Uniform", "Custom"], False),
     ]
     if i == len(STATIONS) - 1:
-        specs.append(("defect", "Defect probability", defaults.station_defect_probabilities[i], defaults.station_defect_distributions[i], defaults.station_defect_stds[i], defaults.station_defect_uniform_min[i], defaults.station_defect_uniform_max[i], defaults.station_defect_custom_values[i], defaults.station_defect_custom_probabilities[i], ["Fixed", "Normal", "Uniform", "Custom"], True))
+        specs.append(("defect", "Defect probability", defaults.station_defect_probabilities[i], defaults.station_defect_distributions[i], defaults.station_defect_stds[i], defaults.station_defect_uniform_min[i], defaults.station_defect_uniform_max[i], defaults.station_defect_custom_values[i], defaults.station_defect_custom_probabilities[i], ["Normal", "Fixed", "Uniform", "Custom"], True))
     else:
         # Keep model configuration arrays complete, but expose no defect controls
         # for the first three stages: quality inspection occurs at stage four only.
@@ -82,7 +82,7 @@ with st.sidebar:
     horizon_hours = st.slider("Shift duration (hours)", 1, 24, 8, 1)
 
     st.header("Arrival-time distribution")
-    arrival_distribution = st.selectbox("Distribution for time between product arrivals", ["Fixed", "Normal", "Uniform", "Custom"], key="arrival_dist")
+    arrival_distribution = st.selectbox("Distribution for time between product arrivals", ["Normal", "Fixed", "Uniform", "Custom"], key="arrival_dist")
     arrival_mean = 5.0
     arrival_std = 1.0
     arrival_min, arrival_max = 1.0, 9.0
@@ -127,7 +127,7 @@ with st.sidebar:
             machine_purchase_costs.append(st.number_input(f"{station} purchase cost per machine", 0.0, 10000000.0, [5000.0, 6000.0, 8000.0, 4000.0][i], 100.0, key=f"main_{station}_purchase_cost"))
             working_cost_rates.append(st.number_input(f"{station} working cost per machine-hour", 0.0, 100000.0, [25.0, 30.0, 35.0, 20.0][i], 1.0, key=f"main_{station}_working_cost"))
             repair_cost_rates.append(st.number_input(f"{station} repair cost per downtime-hour", 0.0, 100000.0, [40.0, 45.0, 50.0, 35.0][i], 1.0, key=f"main_{station}_repair_cost"))
-            kind = st.selectbox(f"{station} processing distribution", ["Fixed", "Normal", "Uniform", "Custom"], key=f"main_{station}_dist")
+            kind = st.selectbox(f"{station} processing distribution", ["Normal", "Fixed", "Uniform", "Custom"], key=f"main_{station}_dist")
             station_distributions.append(kind)
             if kind == "Normal":
                 station_mean = st.number_input(f"{station} mean processing time (min)", 0.1, 120.0, mean_defaults[i], 0.5, key=f"main_{station}_mean")
