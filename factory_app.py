@@ -180,7 +180,7 @@ cfg = FactoryConfig(
     seed=int(seed),
 )
 
-tab1, tab2, tab3, tab4, tab5 = st.tabs(["Simulation & results", "Input distributions", "Configuration comparison", "Optimal policy finder", "Model explanation"])
+tab1, tab2, tab3, tab4, tab5 = st.tabs(["Simulation & results", "Input distributions", "Policy comparison", "Optimal policy finder", "Model explanation"])
 
 with tab1:
     try:
@@ -345,7 +345,7 @@ with tab2:
         st.error(str(exc))
 
 with tab3:
-    st.subheader("Configuration comparison")
+    st.subheader("Policy comparison")
     st.write("Define Configuration A and Configuration B independently. Each is evaluated with repeated simulation runs using matched random seeds, just like the SmartStock policy comparison.")
 
     def factory_config_editor(label, prefix, defaults):
