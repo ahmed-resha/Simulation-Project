@@ -104,7 +104,7 @@ cfg = Config(
     shelf_life_days=int(shelf), seed=int(seed),
 )
 
-tab1, tab2, tab3, tab4 = st.tabs(["Simulation & results", "Input distributions", "Configuration comparison", "Model explanation"])
+tab1, tab2, tab3, tab4, tab5 = st.tabs(["Simulation & results", "Input distributions", "Configuration comparison", "Optimal policy finder", "Model explanation"])
 
 with tab1:
     df, summary = simulate(cfg)
@@ -150,6 +150,8 @@ with tab1:
                        file_name="smartinventory_daily_results.csv", mime="text/csv")
 
 
+
+with tab4:
     st.subheader("Optimal variables finder")
     st.write("The current settings in the sidebar are treated as fixed system inputs. The finder changes only M and N, then selects the lowest-cost combination that satisfies the service-level requirement.")
 
@@ -206,6 +208,7 @@ with tab1:
         st.plotly_chart(fig, use_container_width=True)
         st.download_button("Download optimization results (CSV)", comparison.to_csv(index=False).encode("utf-8"),
                            file_name="smartinventory_optimization_results.csv", mime="text/csv")
+
 
 with tab2:
     st.subheader("Input distribution validation")
@@ -355,7 +358,7 @@ with tab3:
         st.download_button("Download policy comparison (CSV)", result.to_csv(index=False).encode("utf-8"),
                            file_name="smartstock_two_policy_comparison.csv", mime="text/csv")
 
-with tab4:
+with tab5:
     st.subheader("Model explanation and equations")
     st.markdown(r"""
 ### 1. Random input distributions
