@@ -389,10 +389,10 @@ def find_optimal_restaurant_configuration(base_config: RestaurantConfig, table_c
         waiter_counts, chef_counts, replications=5,
         waiter_cost=0.0, chef_cost=0.0, max_table_wait=10.0,
         min_throughput=0.0):
-    """Enumerate resource combinations and return cost-ranked, replicated results.
+    """Enumerate table-type and staffing combinations using replicated results.
 
-    Costs are user-defined per operating shift. Feasibility is based on the
-    replicated mean table wait and throughput; all other model inputs stay fixed.
+    table_counts may be total-table candidates (legacy) or three candidate
+    sequences for 2-, 4-, and 6-seat tables respectively.
     """
     from itertools import product
 
@@ -402,23 +402,36 @@ def find_optimal_restaurant_configuration(base_config: RestaurantConfig, table_c
         raise ValueError("Staffing costs cannot be negative.")
     if max_table_wait < 0 or min_throughput < 0:
         raise ValueError("Performance targets cannot be negative.")
-    candidates = []
-    original = np.asarray([base_config.tables_2, base_config.tables_4,
-                           base_config.tables_6], dtype=float)
-    proportions = original / original.sum() if original.sum() else np.asarray([0.4, 0.45, 0.15])
 
-    for total_tables, waiters, chefs in product(table_counts, waiter_counts, chef_counts):
-        total_tables, waiters, chefs = int(total_tables), int(waiters), int(chefs)
+    explicit_mix = (isinstance(table_counts, (tuple, list)) and len(table_counts) == 3
+                    and all(isinstance(x, (tuple, list, range)) for x in table_counts))
+    if explicit_mix:
+        combinations = ((int(a), int(b), int(c), int(w), int(ch))
+                        for a, b, c, w, ch in product(
+                            table_counts[0], table_counts[1], table_counts[2],
+                            waiter_counts, chef_counts))
+    else:
+        original = np.asarray([base_config.tables_2, base_config.tables_4,
+                               base_config.tables_6], dtype=float)
+        proportions = original / original.sum() if original.sum() else np.asarray([0.4, 0.45, 0.15])
+        def legacy_combinations():
+            for total, w, ch in product(table_counts, waiter_counts, chef_counts):
+                total = int(total)
+                raw = proportions * total
+                counts = np.floor(raw).astype(int)
+                for idx in np.argsort(-(raw - counts))[:total - int(counts.sum())]:
+                    counts[idx] += 1
+                yield int(counts[0]), int(counts[1]), int(counts[2]), int(w), int(ch)
+        combinations = legacy_combinations()
+
+    candidates = []
+    for tables_2, tables_4, tables_6, waiters, chefs in combinations:
+        total_tables = tables_2 + tables_4 + tables_6
         if total_tables < 1 or waiters < 1 or chefs < 1:
             continue
-        raw = proportions * total_tables
-        counts = np.floor(raw).astype(int)
-        for idx in np.argsort(-(raw - counts))[:total_tables - int(counts.sum())]:
-            counts[idx] += 1
         cfg = RestaurantConfig(**{
-            **base_config.__dict__,
-            "tables_2": int(counts[0]), "tables_4": int(counts[1]),
-            "tables_6": int(counts[2]), "waiters": waiters, "chefs": chefs,
+            **base_config.__dict__, "tables_2": tables_2, "tables_4": tables_4,
+            "tables_6": tables_6, "waiters": waiters, "chefs": chefs,
         })
         summaries = []
         for rep in range(replications):
@@ -432,8 +445,8 @@ def find_optimal_restaurant_configuration(base_config: RestaurantConfig, table_c
         feasible = mean_wait <= max_table_wait and mean_throughput >= min_throughput
         candidates.append({
             "Feasible": feasible, "Operating cost / shift": cost,
-            "2-seat tables": int(counts[0]), "4-seat tables": int(counts[1]),
-            "6-seat tables": int(counts[2]), "Total tables": total_tables,
+            "2-seat tables": tables_2, "4-seat tables": tables_4,
+            "6-seat tables": tables_6, "Total tables": total_tables,
             "Waiters": waiters, "Chefs": chefs,
             "Mean table wait (min)": mean_wait,
             "Mean throughput (groups/hour)": mean_throughput,
