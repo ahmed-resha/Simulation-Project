@@ -329,14 +329,18 @@ with tab4:
     st.caption(f"Search size: {combinations:,} resource combinations × {opt_reps} replications = {combinations * opt_reps:,} simulation runs.")
 
     if st.button("Find optimal resource combination", type="primary", key="restaurant_optimize"):
-        with st.spinner("Evaluating resource combinations using the fixed inputs above..."):
-            try:
-                optimal_result = find_optimal_restaurant_configuration(
-                    cfg, (table2_candidates, table4_candidates, table6_candidates), waiter_candidates, chef_candidates,
-                    replications=int(opt_reps),
-                    waiter_cost=float(waiter_cost), chef_cost=float(chef_cost),
-                    max_table_wait=float(max_wait_target),
-                    min_throughput=float(min_throughput_target))
+        progress = st.progress(0, text="Starting restaurant resource search...")
+        def update_restaurant_progress(completed, total):
+            progress.progress(completed / total, text=f"Evaluating resource combinations: {completed:,} / {total:,}")
+        try:
+            optimal_result = find_optimal_restaurant_configuration(
+                cfg, (table2_candidates, table4_candidates, table6_candidates), waiter_candidates, chef_candidates,
+                replications=int(opt_reps),
+                waiter_cost=float(waiter_cost), chef_cost=float(chef_cost),
+                max_table_wait=float(max_wait_target),
+                min_throughput=float(min_throughput_target),
+                progress_callback=update_restaurant_progress)
+            progress.progress(1.0, text="Restaurant resource search complete.")
                 st.session_state["restaurant_optimal_result"] = optimal_result
                 st.session_state["restaurant_optimal_targets"] = {
                     "wait": float(max_wait_target),
