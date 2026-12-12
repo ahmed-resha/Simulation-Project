@@ -386,7 +386,7 @@ def compare_restaurant_configurations(configurations: Dict[str, RestaurantConfig
 
 
 def find_optimal_restaurant_configuration(base_config: RestaurantConfig, table_counts,
-        waiter_counts, chef_counts, replications=5, table_cost=0.0,
+        waiter_counts, chef_counts, replications=5,
         waiter_cost=0.0, chef_cost=0.0, max_table_wait=10.0,
         min_throughput=0.0):
     """Enumerate resource combinations and return cost-ranked, replicated results.
@@ -398,8 +398,8 @@ def find_optimal_restaurant_configuration(base_config: RestaurantConfig, table_c
 
     if replications < 1:
         raise ValueError("At least one replication is required.")
-    if min(table_cost, waiter_cost, chef_cost) < 0:
-        raise ValueError("Resource costs cannot be negative.")
+    if min(waiter_cost, chef_cost) < 0:
+        raise ValueError("Staffing costs cannot be negative.")
     if max_table_wait < 0 or min_throughput < 0:
         raise ValueError("Performance targets cannot be negative.")
     candidates = []
@@ -428,7 +428,7 @@ def find_optimal_restaurant_configuration(base_config: RestaurantConfig, table_c
         mean_wait = float(np.mean([s["Average table waiting time (min)"] for s in summaries]))
         mean_throughput = float(np.mean([s["Throughput (groups/hour)"] for s in summaries]))
         mean_completed = float(np.mean([s["Groups completed"] for s in summaries]))
-        cost = total_tables * table_cost + waiters * waiter_cost + chefs * chef_cost
+        cost = waiters * waiter_cost + chefs * chef_cost
         feasible = mean_wait <= max_table_wait and mean_throughput >= min_throughput
         candidates.append({
             "Feasible": feasible, "Operating cost / shift": cost,
