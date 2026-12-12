@@ -102,6 +102,7 @@ with tab1:
         ("Delivery orders completed", f"{summary['Delivery orders completed']:,}"),
         ("Throughput", f"{summary['Throughput (customers/hour)']:.1f} customers/hr"),
         ("Average table waiting time", f"{summary['Average table waiting time (min)']:.2f} min"),
+        ("Average delivery waiting time", f"{summary['Average delivery waiting time (min)']:.2f} min"),
         ("Total staff cost / hour", f"{total_staff_cost_per_hour:,.2f}"),
     ]
     cols = st.columns(len(metrics))
