@@ -231,8 +231,10 @@ def simulate(config: Config) -> Tuple[pd.DataFrame, Dict]:
 
 
 def compare_policies(base: Config, target_levels: List[int], review_intervals: List[int],
-                     replications: int = 20) -> pd.DataFrame:
+                     replications: int = 20, progress_callback=None) -> pd.DataFrame:
     results = []
+    total_runs = len(target_levels) * len(review_intervals) * replications
+    completed_runs = 0
     for m in target_levels:
         for n in review_intervals:
             totals, service_levels, orders = [], [], []
@@ -243,6 +245,9 @@ def compare_policies(base: Config, target_levels: List[int], review_intervals: L
                 totals.append(summary["Total cost"])
                 service_levels.append(summary["Service level (%)"])
                 orders.append(summary["Orders placed"])
+                completed_runs += 1
+                if progress_callback:
+                    progress_callback(completed_runs, total_runs)
             results.append({
                 "Target M": m, "Review interval N": n,
                 "Average total cost": float(np.mean(totals)),
