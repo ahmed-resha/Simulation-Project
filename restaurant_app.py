@@ -39,7 +39,7 @@ def distribution_controls(label, prefix, defaults):
 with st.sidebar:
     st.header("Simulation settings")
     seed = st.number_input("Random seed", 0, 999999, 42, key="restaurant_seed")
-    horizon = st.slider("Restaurant operating period (minutes)", 60, 1440, 480, 30)
+    horizon_hours = st.slider("Restaurant operating period (hours)", 1, 24, 8, 1)
     st.header("Restaurant resources")
     small_tables = st.number_input("2-seat tables", 0, 50, 4)
     medium_tables = st.number_input("4-seat tables", 0, 50, 5)
@@ -66,7 +66,7 @@ with st.sidebar:
 
 def make_config(**overrides):
     kind, mean, std, low, high, values, probs = arrivals
-    args = dict(horizon=float(horizon), seed=int(seed), arrival_distribution=kind,
+    args = dict(horizon=float(horizon_hours * 60), seed=int(seed), arrival_distribution=kind,
         arrival_mean=mean, arrival_std=std, arrival_min=low, arrival_max=high,
         arrival_custom_values=values, arrival_custom_probabilities=probs,
         group_values=party_values, group_probabilities=party_probs,
@@ -168,7 +168,7 @@ with tab3:
             left, right = st.columns(2)
             with left:
                 st.markdown("**Operating setup and resources**")
-                p_horizon = st.number_input("Operating period (minutes)", 60, 1440, int(defaults.horizon), 30, key=f"{prefix}_horizon")
+                p_horizon_hours = st.number_input("Operating period (hours)", 1, 24, int(defaults.horizon / 60), 1, key=f"{prefix}_horizon")
                 p_tables2 = st.number_input("2-seat tables", 0, 50, int(defaults.tables_2), key=f"{prefix}_tables2")
                 p_tables4 = st.number_input("4-seat tables", 0, 50, int(defaults.tables_4), key=f"{prefix}_tables4")
                 p_tables6 = st.number_input("6-seat tables", 0, 50, int(defaults.tables_6), key=f"{prefix}_tables6")
@@ -198,7 +198,7 @@ with tab3:
                     }[field]
                     service_specs[field] = distribution_controls(title, f"{prefix}_{field}", d)
             updates = {
-                "horizon": float(p_horizon), "tables_2": int(p_tables2), "tables_4": int(p_tables4),
+                "horizon": float(p_horizon_hours * 60), "tables_2": int(p_tables2), "tables_4": int(p_tables4),
                 "tables_6": int(p_tables6), "waiters": int(p_waiters), "chefs": int(p_chefs),
                 "group_values": p_group_values, "group_probabilities": p_group_probs,
                 "arrival_distribution": p_arrival[0], "arrival_mean": p_arrival[1], "arrival_std": p_arrival[2],
@@ -253,7 +253,7 @@ with tab4:
 
     st.markdown("**Fixed inputs used in the search**")
     fixed_inputs = {
-        "Operating period": f"{cfg.horizon:g} min",
+        "Operating period": f"{cfg.horizon / 60:g} hours",
         "Arrival distribution": cfg.arrival_distribution,
         "Group sizes": ", ".join(map(str, cfg.group_values)),
         "Group-size probabilities": ", ".join(f"{p:g}" for p in cfg.group_probabilities),
