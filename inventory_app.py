@@ -196,7 +196,7 @@ with tab4:
         n_max = st.number_input("Maximum N (days)", int(n_min), None, min(14, max(int(n_min), 14)), key="opt_n_max")
         n_step = st.number_input("N step", 1, None, 1, key="opt_n_step")
     with col3:
-        reps = st.number_input("Replications per candidate", 5, None, 20, 5, key="opt_reps")
+        reps = st.number_input("Replications per candidate", value=20, step=5, key="opt_reps")
         min_service = st.number_input("Minimum service level (%)", 50, None, 95, 1, key="opt_service")
         budget = st.number_input(
             "Maximum average total-cost budget",
