@@ -262,137 +262,118 @@ with tab4:
 
 with tab5:
     st.subheader("Model explanation")
-    st.markdown("""
-    The restaurant is represented as a discrete-event system. Individual dine-in customers and delivery orders arrive independently, each according to its own selected inter-arrival distribution.
-
-    **Dine-in flow:** table queue → table assignment → waiter takes the order → kitchen prepares the food → waiter serves the customer → dining → table cleaning → departure.
-
-    **Delivery flow:** kitchen queue → food preparation → delivery queue → delivery worker dispatch → order delivered.
-
-    Waiters, chefs, tables, and delivery workers are limited-capacity resources. Customers may wait in the corresponding queues when all resources are busy. The model records arrivals, completions, waiting times, queue lengths, utilization, and throughput. Arrivals stop at the operating horizon, while customers and orders already admitted are allowed to finish.
-    """)
-
     st.markdown(r"""
-### Random input distributions
+### 1. Restaurant flow
 
-The two arrival streams are sampled independently: dine-in inter-arrival time and delivery-order inter-arrival time. The same duration sampler is used for order taking, cooking, serving, dining, table cleaning, and delivery travel time.
+Dine-in customers and delivery orders arrive independently.
 
-For a configured Normal duration, samples are repeatedly drawn until a positive value is obtained:
+**Dine-in:** table queue → table assignment → waiter takes order → kitchen prepares food → waiter serves customer → dining → table cleaning → departure.
 
-$$
-Y \sim \mathcal{N}(\mu,\sigma^2), \qquad X=Y\mid Y>0
-$$
+**Delivery:** kitchen queue → food preparation → delivery queue → delivery worker dispatch → order delivered.
 
-For Fixed, $X=c$. For Uniform, $X\sim U(a,b)$ with configured positive bounds.
+Tables, waiters, chefs, and delivery workers have limited capacity. Arrivals stop at the operating horizon; customers and orders already admitted are allowed to finish.
 
-For a custom discrete distribution with values $x_j$ and weights $w_j$, normalized probabilities are:
+### 2. Random inputs
 
-$$
-p_j = \frac{w_j}{\sum_{k=1}^{n}w_k}
-$$
+The model samples two arrival intervals (dine-in and delivery) and service durations (order taking, cooking, serving, dining, table cleaning, and delivery travel).
+
+**Fixed:**
 
 $$
-P(X=x_j)=p_j
+X=c
 $$
 
-Sampling stops after at most 1,000 Normal attempts. If all attempts are non-positive, the sampler raises a validation error. Custom weights must be non-negative, have a positive sum, and match the number of values. All durations and intervals must be positive.
-
-### Queueing and waiting-time formulas
-
-For each queue $q$, $Q_q(t)$ is the number waiting, excluding customers currently receiving service. The time-weighted average queue length over operating horizon $H$ is:
+**Positive-truncated Normal:**
 
 $$
-\bar Q_q = \frac{1}{H}\int_0^H Q_q(t)\,dt
+Y\sim\mathcal N(\mu,\sigma^2),\qquad X=Y\mid Y>0
 $$
 
-Equivalently, using event times:
+**Uniform:**
 
 $$
-\bar Q_q = \frac{1}{H}\sum_k Q_{q,k}(t_{k+1}-t_k)
+X\sim U(a,b)
 $$
 
-The four queues are table, waiter, kitchen, and delivery.
-
-For customer/order $j$ entering queue $q$ at time $a_{jq}$ and starting service at time $s_{jq}$:
+**Custom discrete:** for values $x_j$ and non-negative weights $w_j$:
 
 $$
-W_{jq}=s_{jq}-a_{jq}
+p_j=\frac{w_j}{\sum_k w_k},\qquad P(X=x_j)=p_j
 $$
 
-Average waiting time is:
+Normal sampling stops after 1,000 unsuccessful attempts and raises a validation error if no positive sample is obtained.
+
+### 3. Queue lengths and waiting times
+
+For each queue $q$, $Q_q(t)$ is the number waiting (not including customers in service). Over operating horizon $H$, its time-weighted average length is:
 
 $$
-\bar W_q=\frac{1}{n_q}\sum_{j=1}^{n_q}W_{jq}
+\bar Q_q=\frac{1}{H}\int_0^H Q_q(t)\,dt
 $$
 
-The reported table, waiter, and delivery waiting times are arithmetic means of recorded waits. Kitchen wait is recorded per customer but is not included as a summary metric.
-
-### Resource utilization
-
-Let $B_r$ be accumulated busy minutes of resource pool $r$, $c_r$ its number of parallel resources, and $H$ the configured horizon.
+For a customer/order entering a measured queue at time $a_j$ and starting service at time $s_j$, waiting time is:
 
 $$
-U_r(\%)=100\times\frac{B_r}{c_rH}
+W_j=s_j-a_j
 $$
 
-Table busy time runs from seating until cleaning finishes and is clipped to the operating horizon. Waiter busy time includes order taking, serving, and cleaning. Chef busy time includes food preparation. Delivery-worker busy time includes delivery travel. Reported percentages are capped at 100%.
+The reported average waiting times are for the table, waiter, and delivery queues. The kitchen queue length is reported, but kitchen waiting time is not a summary metric.
 
-### Completion, flow time, and throughput
+### 4. Resource utilization
 
-For each completed dine-in customer or delivered order $j$, flow time is arrival-to-completion time:
+For a resource pool $r$, let $B_r$ be its accumulated busy minutes, $c_r$ its number of resources, and $H$ the operating horizon.
 
 $$
-F_j=t_{j,departure}-t_{j,arrival}
+U_r(\%)=100\frac{B_r}{c_rH}
 $$
 
-Average flow time is:
+For tables, busy time runs from seating until cleaning is complete. Waiter time includes order taking, serving, and cleaning; chef time includes food preparation; delivery-worker time includes delivery travel. Reported utilization is capped at 100%.
+
+### 5. Completion and throughput
+
+For each completed dine-in customer or delivered order $j$:
+
+$$
+F_j=t_{j,completion}-t_{j,arrival}
+$$
+
+Average time to completion and throughput are:
 
 $$
 \bar F=\frac{1}{n}\sum_{j=1}^{n}F_j
 $$
 
-The completion set combines dine-in departures after cleaning and completed delivery orders. Throughput is:
-
 $$
 TH=\frac{N_{dine}+N_{delivery}}{H/60}
+\quad\text{customers/orders per hour}
 $$
 
-It is measured in customers or orders per hour. Customers still in the table queue at closing are counted as unable to get a table. Customers and orders already admitted to service are allowed to finish after the arrival horizon. Queue areas and utilization denominators remain based on the configured operating horizon.
+### 6. Staffing optimization
 
-### Resource-allocation objective
-
-For staffing combination $(T,W,C,D)$, the entries represent table, waiter, chef, and delivery-worker counts. Configured per-shift staffing cost is:
+For staffing counts of waiters $W$, chefs $C$, and delivery workers $D$, the configured operating cost per shift is:
 
 $$
 C_{staff}=Wc_W+Cc_C+Dc_D
 $$
 
-A candidate is feasible only when mean table wait is no greater than the configured maximum and mean throughput is at least the configured minimum:
+A candidate must meet both constraints:
 
 $$
-\bar W_{table}\leq W_{max}
-$$
-
-$$
+\bar W_{table}\leq W_{max},\qquad
 \overline{TH}\geq TH_{min}
 $$
 
-The search sorts feasible candidates first, then by lower staffing cost and lower mean table wait. Tables do not have a cost term in this objective.
+Feasible candidates are ranked by lower staffing cost, then lower mean table waiting time. Table count is also varied in the search but has no cost term in this objective.
 
-### Replication statistics
+### 7. Policy comparison
 
-For metric $X$ observed in $R$ replications, the replication mean is:
+For metric $X$ across $R$ replications, the mean and sample standard deviation are:
 
 $$
 \bar X=\frac{1}{R}\sum_{r=1}^{R}X_r
 $$
 
-The sample standard deviation is:
-
 $$
 s_X=\sqrt{\frac{1}{R-1}\sum_{r=1}^{R}(X_r-\bar X)^2}
 $$
-
-When $R=1$, the displayed standard deviation is set to zero.
-    """)
-
+""")
