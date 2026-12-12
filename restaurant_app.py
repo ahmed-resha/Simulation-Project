@@ -5,7 +5,7 @@ import plotly.graph_objects as go
 
 from restaurant_simulation import (
     RestaurantConfig, simulate_restaurant, compare_restaurant_configurations,
-    distribution_profile,
+    find_optimal_restaurant_configuration, distribution_profile,
 )
 
 st.set_page_config(page_title="SmartRestaurant | Restaurant Simulator", page_icon="", layout="wide")
@@ -81,7 +81,7 @@ def make_config(**overrides):
     return RestaurantConfig(**args)
 
 cfg = make_config()
-tab1, tab2, tab3, tab4 = st.tabs(["Simulation & results", "Input distributions", "Configuration comparison", "Model explanation"])
+tab1, tab2, tab3, tab4, tab5 = st.tabs(["Simulation & results", "Input distributions", "Configuration comparison", "Optimal variables finder", "Model explanation"])
 
 with tab1:
     try:
@@ -196,6 +196,73 @@ with tab3:
         st.download_button("Download comparison (CSV)",result.to_csv(index=False).encode("utf-8"),"smartrestaurant_configuration_comparison.csv","text/csv")
 
 with tab4:
+    st.subheader("Optimal resource variables finder")
+    st.write("Search for the lowest-cost combination of tables, waiters, and chefs that meets your service targets. The current arrival, group-size, and service-time distributions are held constant.")
+    st.markdown("**Search ranges**")
+    range_cols = st.columns(3)
+    with range_cols[0]:
+        table_min = st.number_input("Minimum total tables", 1, 100, 6, key="opt_table_min")
+        table_max = st.number_input("Maximum total tables", int(table_min), 100, 18, key="opt_table_max")
+    with range_cols[1]:
+        waiter_min = st.number_input("Minimum waiters", 1, 50, 1, key="opt_waiter_min")
+        waiter_max = st.number_input("Maximum waiters", int(waiter_min), 50, 6, key="opt_waiter_max")
+    with range_cols[2]:
+        chef_min = st.number_input("Minimum chefs", 1, 50, 1, key="opt_chef_min")
+        chef_max = st.number_input("Maximum chefs", int(chef_min), 50, 6, key="opt_chef_max")
+    levels = st.slider("Candidate levels per resource", 2, 8, 4, key="opt_levels",
+                       help="The finder tests evenly spaced integer values between each minimum and maximum.")
+    target_cols = st.columns(2)
+    with target_cols[0]:
+        max_wait_target = st.number_input("Maximum average table wait (min)", 0.0, 300.0, 10.0, 0.5, key="opt_max_wait")
+        min_throughput_target = st.number_input("Minimum throughput (groups/hour)", 0.0, 500.0, 5.0, 0.5, key="opt_min_throughput")
+    with target_cols[1]:
+        st.markdown("**Operating cost per shift**")
+        cost_table = st.number_input("Cost per table", 0.0, 100000.0, 10.0, 1.0, key="opt_cost_table")
+        cost_waiter = st.number_input("Cost per waiter", 0.0, 100000.0, 100.0, 5.0, key="opt_cost_waiter")
+        cost_chef = st.number_input("Cost per chef", 0.0, 100000.0, 120.0, 5.0, key="opt_cost_chef")
+    opt_reps = st.slider("Replications per candidate", 1, 20, 5, key="opt_reps")
+    import numpy as np
+    table_candidates = sorted(set(int(round(x)) for x in np.linspace(table_min, table_max, levels)))
+    waiter_candidates = sorted(set(int(round(x)) for x in np.linspace(waiter_min, waiter_max, levels)))
+    chef_candidates = sorted(set(int(round(x)) for x in np.linspace(chef_min, chef_max, levels)))
+    combinations = len(table_candidates) * len(waiter_candidates) * len(chef_candidates)
+    st.caption(f"Search size: {combinations} resource combinations × {opt_reps} replications = {combinations * opt_reps} simulation runs. Table mix follows the proportions in the current sidebar configuration.")
+    if st.button("Find optimal resource combination", type="primary", key="restaurant_optimize"):
+        with st.spinner(f"Evaluating {combinations * opt_reps:,} simulation runs..."):
+            try:
+                optimal_result = find_optimal_restaurant_configuration(
+                    cfg, table_candidates, waiter_candidates, chef_candidates,
+                    replications=int(opt_reps), table_cost=float(cost_table),
+                    waiter_cost=float(cost_waiter), chef_cost=float(cost_chef),
+                    max_table_wait=float(max_wait_target),
+                    min_throughput=float(min_throughput_target))
+                st.session_state["restaurant_optimal_result"] = optimal_result
+            except ValueError as exc:
+                st.error(str(exc))
+    if "restaurant_optimal_result" in st.session_state:
+        optimal_result = st.session_state["restaurant_optimal_result"]
+        feasible_result = optimal_result[optimal_result["Feasible"]]
+        if not feasible_result.empty:
+            best = feasible_result.iloc[0]
+            st.success("A feasible lowest-cost combination was found.")
+            metric_cols = st.columns(4)
+            metric_cols[0].metric("Operating cost / shift", f"{best['Operating cost / shift']:,.1f}")
+            metric_cols[1].metric("Tables", int(best["Total tables"]))
+            metric_cols[2].metric("Waiters / chefs", f"{int(best['Waiters'])} / {int(best['Chefs'])}")
+            metric_cols[3].metric("Average table wait", f"{best['Mean table wait (min)']:.1f} min")
+        else:
+            st.warning("No tested combination meets both targets. The table is ranked by feasibility first, then cost; widen the ranges or relax the targets.")
+        st.dataframe(optimal_result, hide_index=True, use_container_width=True)
+        chart = px.scatter(optimal_result, x="Operating cost / shift",
+            y="Mean table wait (min)", color="Feasible", size="Mean throughput (groups/hour)",
+            hover_data=["Total tables", "Waiters", "Chefs", "Mean groups completed"],
+            title="Cost versus average table waiting time")
+        st.plotly_chart(chart, use_container_width=True)
+        st.download_button("Download optimization results (CSV)",
+            optimal_result.to_csv(index=False).encode("utf-8"),
+            "smartrestaurant_optimal_variables.csv", "text/csv")
+
+with tab5:
     st.subheader("Model explanation and assumptions")
     st.markdown(r"""
 ### 1. Customer arrival and seating
