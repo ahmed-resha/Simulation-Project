@@ -10,7 +10,7 @@ import pandas as pd
 class RestaurantConfig:
     horizon: float = 480.0
     seed: int = 42
-    arrival_distribution: str = "Exponential"
+    arrival_distribution: str = "Normal"
     arrival_mean: float = 5.0
     arrival_std: float = 1.5
     arrival_min: float = 2.0
@@ -89,18 +89,13 @@ def sample_duration(rng, distribution, mean, std, minimum, maximum,
         if minimum <= 0 or maximum < minimum:
             raise ValueError(f"{label}: Uniform bounds must be positive and maximum >= minimum.")
         value = float(rng.uniform(minimum, maximum))
-    elif kind == "exponential":
-        if mean <= 0:
-            raise ValueError(f"{label}: Exponential mean must be positive.")
-        value = float(rng.exponential(mean))
-        value = max(value, 0.001)
     elif kind == "custom":
         _validate_weights(custom_values, custom_probabilities, label)
         p = np.asarray(custom_probabilities, dtype=float)
         p /= p.sum()
         value = float(rng.choice(np.asarray(custom_values, dtype=float), p=p))
     else:
-        raise ValueError(f"{label}: choose Fixed, Normal, Uniform, Exponential, or Custom.")
+        raise ValueError(f"{label}: choose Fixed, Normal, Uniform, or Custom.")
     if not np.isfinite(value) or value <= 0:
         raise ValueError(f"{label}: sampled duration must be positive.")
     return float(value)
@@ -259,15 +254,12 @@ def simulate_restaurant(cfg: RestaurantConfig):
             record(now, "Joined table queue", cid, "Waiting for a suitable table")
             seat_waiting_groups(now)
 
-    # Schedule customer arrivals. Exponential inter-arrivals are the Poisson arrival model.
+    # Schedule customer arrivals using the selected inter-arrival distribution.
     time, cid = 0.0, 0
     while True:
-        if cfg.arrival_distribution.lower() == "exponential":
-            interval = max(0.001, float(rng.exponential(cfg.arrival_mean)))
-        else:
-            interval = sample_duration(rng, cfg.arrival_distribution, cfg.arrival_mean,
-                cfg.arrival_std, cfg.arrival_min, cfg.arrival_max,
-                cfg.arrival_custom_values, cfg.arrival_custom_probabilities, "Arrival interval")
+        interval = sample_duration(rng, cfg.arrival_distribution, cfg.arrival_mean,
+            cfg.arrival_std, cfg.arrival_min, cfg.arrival_max,
+            cfg.arrival_custom_values, cfg.arrival_custom_probabilities, "Arrival interval")
         time += interval
         if time > cfg.horizon:
             break
@@ -406,14 +398,10 @@ def distribution_profile(distribution, mean, std, minimum, maximum, custom_value
         p = np.asarray(custom_probabilities, dtype=float)
         p /= p.sum()
         return pd.DataFrame({"Value": custom_values, "Theoretical probability": p})
-    if kind in ("normal", "exponential"):
+    if kind == "normal":
         if mean <= 0 or std < 0:
             raise ValueError("Distribution mean must be positive and standard deviation non-negative.")
-        if kind == "exponential":
-            x = np.linspace(0.001, mean * 5, 100)
-            y = np.exp(-x / mean) / mean
-        else:
-            x = np.linspace(max(0.001, mean - 4 * std), mean + 4 * std, 100) if std else np.array([mean])
-            y = np.exp(-0.5 * ((x - mean) / max(std, 1e-9)) ** 2) / (max(std, 1e-9) * np.sqrt(2 * np.pi)) if std else np.array([1.0])
+        x = np.linspace(max(0.001, mean - 4 * std), mean + 4 * std, 100) if std else np.array([mean])
+        y = np.exp(-0.5 * ((x - mean) / max(std, 1e-9)) ** 2) / (max(std, 1e-9) * np.sqrt(2 * np.pi)) if std else np.array([1.0])
         return pd.DataFrame({"Value": x, "Theoretical probability": y})
     raise ValueError("Unsupported distribution.")
