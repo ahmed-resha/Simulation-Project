@@ -18,7 +18,7 @@ class Config:
     demand_max: int = 18
     demand_custom_values: Tuple[int, ...] = (5, 10, 15, 20)
     demand_custom_probabilities: Tuple[float, ...] = (0.1, 0.4, 0.4, 0.1)
-    lead_time_distribution: str = "Uniform"
+    lead_time_distribution: str = "Normal"
     lead_time_mean: float = 3.0
     lead_time_std: float = 1.0
     lead_time_min: int = 1
