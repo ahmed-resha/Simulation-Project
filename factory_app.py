@@ -39,15 +39,15 @@ def reliability_quality_editor(station, prefix, defaults, i):
         out[key + "_distribution"] = kind
         scale = 100.0 if probability else 1.0
         if kind == "Fixed":
-            v = st.number_input(station + " " + ("fixed probability (%)" if probability else "fixed value (min)"), 0.0 if probability else 0.001, 100.0 if probability else 10000.0, float(mean * scale), 0.5, key=prefix + "_" + station + "_" + key + "_mean")
+            v = st.number_input(station + " " + ("fixed probability (%)" if probability else "fixed value (min)"), 0.0 if probability else 0.001, None, float(mean * scale), 0.5, key=prefix + "_" + station + "_" + key + "_mean")
             out[key + "_mean"] = v / scale
         elif kind == "Normal":
-            m = st.number_input(station + " " + label + " mean" + (" (%)" if probability else " (min)"), 0.0, 100.0 if probability else 10000.0, float(mean * scale), 0.5, key=prefix + "_" + station + "_" + key + "_m")
-            d = st.number_input(station + " " + label + " standard deviation" + (" (percentage points)" if probability else " (min)"), 0.0, 100.0 if probability else 10000.0, float(std * scale), 0.1, key=prefix + "_" + station + "_" + key + "_sd")
+            m = st.number_input(station + " " + label + " mean" + (" (%)" if probability else " (min)"), 0.0, None, float(mean * scale), 0.5, key=prefix + "_" + station + "_" + key + "_m")
+            d = st.number_input(station + " " + label + " standard deviation" + (" (percentage points)" if probability else " (min)"), 0.0, None, float(std * scale), 0.1, key=prefix + "_" + station + "_" + key + "_sd")
             out[key + "_mean"], out[key + "_std"] = m / scale, d / scale
         elif kind == "Uniform":
-            a = st.number_input(station + " " + label + " minimum" + (" (%)" if probability else " (min)"), 0.0 if probability else 0.001, 100.0 if probability else 10000.0, float(lo * scale), 0.5, key=prefix + "_" + station + "_" + key + "_lo")
-            b = st.number_input(station + " " + label + " maximum" + (" (%)" if probability else " (min)"), float(a), 100.0 if probability else 20000.0, float(max(lo, hi) * scale), 0.5, key=prefix + "_" + station + "_" + key + "_hi")
+            a = st.number_input(station + " " + label + " minimum" + (" (%)" if probability else " (min)"), 0.0 if probability else 0.001, None, float(lo * scale), 0.5, key=prefix + "_" + station + "_" + key + "_lo")
+            b = st.number_input(station + " " + label + " maximum" + (" (%)" if probability else " (min)"), float(a), None, float(max(lo, hi) * scale), 0.5, key=prefix + "_" + station + "_" + key + "_hi")
             out[key + "_mean"], out[key + "_min"], out[key + "_max"] = float(mean), a / scale, b / scale
         else:
             rv = st.text_input(station + " " + label + " custom values" + (" (%)" if probability else " (min)"), ", ".join(str(v * scale) for v in vals), key=prefix + "_" + station + "_" + key + "_vals")
@@ -77,7 +77,7 @@ def reliability_quality_config_kwargs(records):
 
 with st.sidebar:
     st.header("Simulation settings")
-    seed = st.number_input("Random seed", 0, 999999, 42, key="factory_seed")
+    seed = st.number_input("Random seed", 0, None, 42, key="factory_seed")
     st.header("Simulation horizon")
     horizon_hours = st.slider("Shift duration (hours)", 1, 24, 8, 1)
 
@@ -89,14 +89,14 @@ with st.sidebar:
     arrival_custom_values = (2.0, 4.0, 6.0, 8.0)
     arrival_custom_probabilities = (0.1, 0.4, 0.4, 0.1)
     if arrival_distribution == "Fixed":
-        arrival_mean = st.number_input("Fixed inter-arrival time (min)", 0.1, 120.0, 5.0, 0.5)
+        arrival_mean = st.number_input("Fixed inter-arrival time (min)", 0.1, None, 5.0, 0.5)
     elif arrival_distribution == "Normal":
-        arrival_mean = st.number_input("Mean inter-arrival time (min)", 0.1, 120.0, 5.0, 0.5)
-        arrival_std = st.number_input("Inter-arrival standard deviation (min)", 0.0, 120.0, 1.0, 0.25)
+        arrival_mean = st.number_input("Mean inter-arrival time (min)", 0.1, None, 5.0, 0.5)
+        arrival_std = st.number_input("Inter-arrival standard deviation (min)", 0.0, None, 1.0, 0.25)
         st.caption("Normal samples at or below zero are rejected, so all inter-arrival times remain positive.")
     elif arrival_distribution == "Uniform":
-        arrival_min = st.number_input("Minimum inter-arrival time (min)", 0.1, 120.0, 1.0, 0.5)
-        arrival_max = st.number_input("Maximum inter-arrival time (min)", 0.1, 240.0, 9.0, 0.5)
+        arrival_min = st.number_input("Minimum inter-arrival time (min)", 0.1, None, 1.0, 0.5)
+        arrival_max = st.number_input("Maximum inter-arrival time (min)", 0.1, None, 9.0, 0.5)
     else:
         st.caption("Enter matching comma-separated values and probabilities. Probabilities are normalized automatically.")
         av = st.text_input("Custom inter-arrival values (min)", "2, 4, 6, 8")
@@ -124,15 +124,15 @@ with st.sidebar:
         with st.expander(station, expanded=(i == 0)):
             machine_counts.append(st.number_input(f"{station} number of parallel machines", min_value=1, value=1, step=1, key=f"main_{station}_machines"))
             st.markdown("**Cost settings**")
-            machine_purchase_costs.append(st.number_input(f"{station} purchase cost per machine", 0.0, 10000000.0, [5000.0, 6000.0, 8000.0, 4000.0][i], 100.0, key=f"main_{station}_purchase_cost"))
-            working_cost_rates.append(st.number_input(f"{station} working cost per machine-hour", 0.0, 100000.0, [25.0, 30.0, 35.0, 20.0][i], 1.0, key=f"main_{station}_working_cost"))
-            repair_cost_rates.append(st.number_input(f"{station} repair cost per downtime-hour", 0.0, 100000.0, [40.0, 45.0, 50.0, 35.0][i], 1.0, key=f"main_{station}_repair_cost"))
+            machine_purchase_costs.append(st.number_input(f"{station} purchase cost per machine", 0.0, None, [5000.0, 6000.0, 8000.0, 4000.0][i], 100.0, key=f"main_{station}_purchase_cost"))
+            working_cost_rates.append(st.number_input(f"{station} working cost per machine-hour", 0.0, None, [25.0, 30.0, 35.0, 20.0][i], 1.0, key=f"main_{station}_working_cost"))
+            repair_cost_rates.append(st.number_input(f"{station} repair cost per downtime-hour", 0.0, None, [40.0, 45.0, 50.0, 35.0][i], 1.0, key=f"main_{station}_repair_cost"))
             kind = st.selectbox(f"{station} processing distribution", ["Normal", "Fixed", "Uniform", "Custom"], key=f"main_{station}_dist")
             station_distributions.append(kind)
             if kind == "Normal":
-                station_mean = st.number_input(f"{station} mean processing time (min)", 0.1, 120.0, mean_defaults[i], 0.5, key=f"main_{station}_mean")
+                station_mean = st.number_input(f"{station} mean processing time (min)", 0.1, None, mean_defaults[i], 0.5, key=f"main_{station}_mean")
             elif kind == "Fixed":
-                station_mean = st.number_input(f"{station} fixed processing time (min)", 0.1, 120.0, mean_defaults[i], 0.5, key=f"main_{station}_fixed")
+                station_mean = st.number_input(f"{station} fixed processing time (min)", 0.1, None, mean_defaults[i], 0.5, key=f"main_{station}_fixed")
             else:
                 station_mean = mean_defaults[i]
             station_means.append(station_mean)
@@ -141,10 +141,10 @@ with st.sidebar:
             if kind == "Fixed":
                 pass  # station_means already supplies the fixed duration
             elif kind == "Normal":
-                std_value = st.number_input(f"{station} processing standard deviation (min)", 0.0, 120.0, std_value, 0.1, key=f"main_{station}_std")
+                std_value = st.number_input(f"{station} processing standard deviation (min)", 0.0, None, std_value, 0.1, key=f"main_{station}_std")
             elif kind == "Uniform":
-                lo = st.number_input(f"{station} minimum time (min)", 0.1, 120.0, 0.5, 0.5, key=f"main_{station}_min")
-                hi = st.number_input(f"{station} maximum time (min)", float(lo), 240.0, 10.0, 0.5, key=f"main_{station}_max")
+                lo = st.number_input(f"{station} minimum time (min)", 0.1, None, 0.5, 0.5, key=f"main_{station}_min")
+                hi = st.number_input(f"{station} maximum time (min)", float(lo), None, 10.0, 0.5, key=f"main_{station}_max")
             else:
                 raw_v = st.text_input(f"{station} custom values (min)", "1, 2, 4, 6, 8", key=f"main_{station}_values")
                 raw_p = st.text_input(f"{station} custom probabilities", "0.1, 0.2, 0.4, 0.2, 0.1", key=f"main_{station}_probs")
@@ -255,15 +255,15 @@ with tab4:
     for i, (station, col) in enumerate(zip(STATIONS, range_cols)):
         with col:
             st.markdown(f"**{station}**")
-            low = st.number_input("Minimum machines", 1, 100, 1, key=f"factory_opt_{i}_min")
-            high = st.number_input("Maximum machines", int(low), 100, max(int(low), int(cfg.station_machine_counts[i]) * 2), key=f"factory_opt_{i}_max")
-            step = st.number_input("Machine step", 1, 20, 1, key=f"factory_opt_{i}_step")
+            low = st.number_input("Minimum machines", 1, None, 1, key=f"factory_opt_{i}_min")
+            high = st.number_input("Maximum machines", int(low), None, max(int(low), int(cfg.station_machine_counts[i]) * 2), key=f"factory_opt_{i}_max")
+            step = st.number_input("Machine step", 1, None, 1, key=f"factory_opt_{i}_step")
             machine_ranges.append((int(low), int(high), int(step)))
 
     st.markdown("**Performance requirements and budgets**")
     req1, req2, req3 = st.columns(3)
     with req1:
-        target_throughput = st.number_input("Minimum throughput (products/hour)", 1.0, 10000.0, max(1.0, float(summary["Throughput (products/hour)"])), 1.0, key="factory_opt_target")
+        target_throughput = st.number_input("Minimum throughput (products/hour)", 1.0, None, max(1.0, float(summary["Throughput (products/hour)"])), 1.0, key="factory_opt_target")
         opt_reps = st.slider("Replications per allocation", 1, 20, 5, 1, key="factory_opt_reps")
     with req2:
         available_budget = st.number_input("Maximum machine-purchase budget", min_value=0.0,
@@ -353,21 +353,21 @@ with tab3:
             left, right = st.columns(2)
             with left:
                 st.markdown("**System and arrivals**")
-                p_horizon_hours = st.number_input("Shift duration (hours)", 0.5, 166.67, float(defaults.horizon) / 60.0, 0.5, key=f"{prefix}_horizon")
+                p_horizon_hours = st.number_input("Shift duration (hours)", 0.5, None, float(defaults.horizon) / 60.0, 0.5, key=f"{prefix}_horizon")
                 arrival_options = ["Fixed", "Normal", "Uniform", "Custom"]
                 p_arrival_dist = st.selectbox("Inter-arrival distribution", arrival_options, index=arrival_options.index(defaults.arrival_distribution), key=f"{prefix}_arrival_dist")
                 p_arrival_values, p_arrival_probs = defaults.arrival_custom_values, defaults.arrival_custom_probabilities
                 if p_arrival_dist == "Fixed":
-                    p_arrival_mean = st.number_input("Fixed inter-arrival time", 0.1, 1000.0, float(defaults.arrival_mean), 0.5, key=f"{prefix}_arrival_fixed")
+                    p_arrival_mean = st.number_input("Fixed inter-arrival time", 0.1, None, float(defaults.arrival_mean), 0.5, key=f"{prefix}_arrival_fixed")
                     p_arrival_std = defaults.arrival_std
                     p_arrival_min, p_arrival_max = defaults.arrival_min, defaults.arrival_max
                 elif p_arrival_dist == "Normal":
-                    p_arrival_mean = st.number_input("Mean inter-arrival time", 0.1, 1000.0, float(defaults.arrival_mean), 0.5, key=f"{prefix}_arrival_mean")
-                    p_arrival_std = st.number_input("Inter-arrival standard deviation", 0.0, 500.0, float(defaults.arrival_std), 0.25, key=f"{prefix}_arrival_std")
+                    p_arrival_mean = st.number_input("Mean inter-arrival time", 0.1, None, float(defaults.arrival_mean), 0.5, key=f"{prefix}_arrival_mean")
+                    p_arrival_std = st.number_input("Inter-arrival standard deviation", 0.0, None, float(defaults.arrival_std), 0.25, key=f"{prefix}_arrival_std")
                     p_arrival_min, p_arrival_max = defaults.arrival_min, defaults.arrival_max
                 elif p_arrival_dist == "Uniform":
-                    p_arrival_min = st.number_input("Minimum inter-arrival time", 0.1, 1000.0, float(defaults.arrival_min), 0.5, key=f"{prefix}_arrival_min")
-                    p_arrival_max = st.number_input("Maximum inter-arrival time", float(p_arrival_min), 2000.0, max(float(p_arrival_min), float(defaults.arrival_max)), 0.5, key=f"{prefix}_arrival_max")
+                    p_arrival_min = st.number_input("Minimum inter-arrival time", 0.1, None, float(defaults.arrival_min), 0.5, key=f"{prefix}_arrival_min")
+                    p_arrival_max = st.number_input("Maximum inter-arrival time", float(p_arrival_min), None, max(float(p_arrival_min), float(defaults.arrival_max)), 0.5, key=f"{prefix}_arrival_max")
                     p_arrival_mean, p_arrival_std = defaults.arrival_mean, defaults.arrival_std
                 else:
                     p_arrival_mean, p_arrival_std = defaults.arrival_mean, defaults.arrival_std
@@ -393,10 +393,10 @@ with tab3:
                 for i, station in enumerate(STATIONS):
                     with st.expander(station, expanded=(i == 0)):
                         p_machine_counts.append(st.number_input(f"{station} number of parallel machines", min_value=1, value=int(defaults.station_machine_counts[i]), step=1, key=f"{prefix}_{station}_machines"))
-                        p_purchase_costs.append(st.number_input(f"{station} purchase cost per machine", 0.0, 10000000.0, float(defaults.station_machine_purchase_costs[i]), 100.0, key=f"{prefix}_{station}_purchase_cost"))
-                        p_working_costs.append(st.number_input(f"{station} working cost per machine-hour", 0.0, 100000.0, float(defaults.station_working_cost_per_hour[i]), 1.0, key=f"{prefix}_{station}_working_cost"))
-                        p_repair_costs.append(st.number_input(f"{station} repair cost per downtime-hour", 0.0, 100000.0, float(defaults.station_repair_cost_per_hour[i]), 1.0, key=f"{prefix}_{station}_repair_cost"))
-                        p_means.append(st.number_input(f"{station} mean processing time", 0.1, 1000.0, float(defaults_means[i]), 0.5, key=f"{prefix}_{station}_mean"))
+                        p_purchase_costs.append(st.number_input(f"{station} purchase cost per machine", 0.0, None, float(defaults.station_machine_purchase_costs[i]), 100.0, key=f"{prefix}_{station}_purchase_cost"))
+                        p_working_costs.append(st.number_input(f"{station} working cost per machine-hour", 0.0, None, float(defaults.station_working_cost_per_hour[i]), 1.0, key=f"{prefix}_{station}_working_cost"))
+                        p_repair_costs.append(st.number_input(f"{station} repair cost per downtime-hour", 0.0, None, float(defaults.station_repair_cost_per_hour[i]), 1.0, key=f"{prefix}_{station}_repair_cost"))
+                        p_means.append(st.number_input(f"{station} mean processing time", 0.1, None, float(defaults_means[i]), 0.5, key=f"{prefix}_{station}_mean"))
                         kinds = ["Fixed", "Normal", "Uniform", "Custom"]
                         default_kind = defaults.station_distributions[i]
                         kind = st.selectbox(f"{station} distribution", kinds, index=kinds.index(default_kind), key=f"{prefix}_{station}_dist")
@@ -406,10 +406,10 @@ with tab3:
                         if kind == "Fixed":
                             pass  # p_means contains the fixed processing duration
                         elif kind == "Normal":
-                            std_i = st.number_input(f"{station} processing standard deviation (min)", 0.0, 120.0, float(std_i), 0.1, key=f"{prefix}_{station}_std")
+                            std_i = st.number_input(f"{station} processing standard deviation (min)", 0.0, None, float(std_i), 0.1, key=f"{prefix}_{station}_std")
                         elif kind == "Uniform":
-                            min_i = st.number_input(f"{station} minimum time", 0.1, 1000.0, float(min_i), 0.5, key=f"{prefix}_{station}_min")
-                            max_i = st.number_input(f"{station} maximum time", float(min_i), 2000.0, max(float(min_i), float(max_i)), 0.5, key=f"{prefix}_{station}_max")
+                            min_i = st.number_input(f"{station} minimum time", 0.1, None, float(min_i), 0.5, key=f"{prefix}_{station}_min")
+                            max_i = st.number_input(f"{station} maximum time", float(min_i), None, max(float(min_i), float(max_i)), 0.5, key=f"{prefix}_{station}_max")
                         else:
                             raw_values = st.text_input(f"{station} custom values", ", ".join(map(str, vals_i)), key=f"{prefix}_{station}_values")
                             raw_probs = st.text_input(f"{station} custom probabilities", ", ".join(map(str, probs_i)), key=f"{prefix}_{station}_probs")
@@ -422,7 +422,7 @@ with tab3:
                         p_stds.append(std_i); p_mins.append(min_i); p_maxs.append(max_i)
                         p_values.append(tuple(vals_i)); p_probs.append(tuple(probs_i))
                         reliability_records.append(reliability_quality_editor(station, prefix, defaults, i))
-                p_seed = st.number_input("Base random seed", 0, 999999, int(defaults.seed), key=f"{prefix}_seed")
+                p_seed = st.number_input("Base random seed", 0, None, int(defaults.seed), key=f"{prefix}_seed")
 
             return FactoryConfig(
                 horizon=float(p_horizon_hours * 60),
