@@ -47,9 +47,9 @@ with st.sidebar:
     chefs = st.number_input("Number of chefs", 1, None, 3)
     delivery_staff = st.number_input("Number of delivery workers", 1, None, 2)
     st.header("Staffing costs")
-    waiter_cost = st.number_input("Hourly salary per waiter (EGP/hour)", 0.0, None, 35.0, 5.0)
-    chef_cost = st.number_input("Hourly salary per chef (EGP/hour)", 0.0, None, 50.0, 5.0)
-    delivery_cost = st.number_input("Hourly salary per delivery worker (EGP/hour)", 0.0, None, 35.0, 5.0)
+    waiter_cost = st.number_input("Hourly salary per waiter", 0.0, None, 35.0, 5.0)
+    chef_cost = st.number_input("Hourly salary per chef", 0.0, None, 50.0, 5.0)
+    delivery_cost = st.number_input("Hourly salary per delivery worker", 0.0, None, 35.0, 5.0)
     st.header("Customer arrivals")
     arrivals = distribution_controls("Time between customer arrivals", "restaurant_arrival", ("Normal", 5.0, 1.5, 2.0, 8.0, (2, 4, 6, 8), (0.1, 0.4, 0.4, 0.1)))
     delivery_arrivals = distribution_controls("Time between delivery order arrivals", "restaurant_delivery_arrival", ("Normal", 8.0, 2.0, 3.0, 13.0, (4, 8, 12), (0.25, 0.5, 0.25)))
@@ -101,7 +101,7 @@ with tab1:
         ("Dine-in completed", f"{summary['Dine-in customers completed']:,}"),
         ("Delivery orders completed", f"{summary['Delivery orders completed']:,}"),
         ("Throughput", f"{summary['Throughput (customers/hour)']:.1f} customers/hr"),
-        ("Total staff cost / hour (EGP)", f"{total_staff_cost_per_hour:,.2f} EGP"),
+        ("Total staff cost / hour", f"{total_staff_cost_per_hour:,.2f}"),
     ]
     cols = st.columns(len(metrics))
     for col, (label, value) in zip(cols, metrics):
@@ -203,8 +203,8 @@ with tab4:
     fixed = [("Operating period (hours)", cfg.horizon/60), ("Random seed", cfg.seed),
         ("Dine-in arrival distribution", cfg.arrival_distribution),
         ("Delivery arrival distribution", cfg.delivery_arrival_distribution),
-        ("Delivery arrival mean / fixed interval (min)", cfg.delivery_arrival_mean), ("Waiter salary (EGP/hour)", waiter_cost),
-        ("Chef salary (EGP/hour)", chef_cost), ("Delivery worker salary (EGP/hour)", delivery_cost),
+        ("Delivery arrival mean / fixed interval (min)", cfg.delivery_arrival_mean), ("Waiter hourly salary", waiter_cost),
+        ("Chef hourly salary", chef_cost), ("Delivery worker hourly salary", delivery_cost),
         ("Customer inter-arrival distribution", cfg.arrival_distribution)]
     for field, title in (("order","Order taking"),("cook","Food preparation"),("serve","Food serving"),("dining","Dining"),("cleaning","Table cleaning"),("delivery","Delivery travel time")):
         fixed.append((title+" distribution", getattr(cfg, field+"_distribution")))
@@ -233,7 +233,7 @@ with tab4:
         min_rate = st.number_input("Minimum throughput (customers/hour)", 0.0, None, 5.0, 1.0)
     with r3:
         reps_opt = st.number_input("Replications", 1, None, 5, 1, key="restaurant_opt_reps")
-    max_staff_cost_per_hour = st.number_input("Maximum staff cost per hour (EGP)", 0.0, None,
+    max_staff_cost_per_hour = st.number_input("Maximum staff cost per hour", 0.0, None,
         float(total_staff_cost_per_hour), 10.0, key="restaurant_opt_max_staff_cost")
     candidates = ((int(tmax)-int(tmin))//int(tstep)+1) * ((int(wmax)-int(wmin))//int(wstep)+1) * ((int(cmax)-int(cmin))//int(cstep)+1) * ((int(dmax)-int(dmin))//int(dstep)+1)
     st.caption(f"Search size: {candidates:,} resource combinations × {int(reps_opt)} replications = {candidates * int(reps_opt):,} total simulations.")
