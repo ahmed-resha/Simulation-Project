@@ -384,6 +384,70 @@ def compare_restaurant_configurations(configurations: Dict[str, RestaurantConfig
     return pd.DataFrame(rows)
 
 
+
+def find_optimal_restaurant_configuration(base_config: RestaurantConfig, table_counts,
+        waiter_counts, chef_counts, replications=5, table_cost=0.0,
+        waiter_cost=0.0, chef_cost=0.0, max_table_wait=10.0,
+        min_throughput=0.0):
+    """Enumerate resource combinations and return cost-ranked, replicated results.
+
+    Costs are user-defined per operating shift. Feasibility is based on the
+    replicated mean table wait and throughput; all other model inputs stay fixed.
+    """
+    from itertools import product
+
+    if replications < 1:
+        raise ValueError("At least one replication is required.")
+    if min(table_cost, waiter_cost, chef_cost) < 0:
+        raise ValueError("Resource costs cannot be negative.")
+    if max_table_wait < 0 or min_throughput < 0:
+        raise ValueError("Performance targets cannot be negative.")
+    candidates = []
+    original = np.asarray([base_config.tables_2, base_config.tables_4,
+                           base_config.tables_6], dtype=float)
+    proportions = original / original.sum() if original.sum() else np.asarray([0.4, 0.45, 0.15])
+
+    for total_tables, waiters, chefs in product(table_counts, waiter_counts, chef_counts):
+        total_tables, waiters, chefs = int(total_tables), int(waiters), int(chefs)
+        if total_tables < 1 or waiters < 1 or chefs < 1:
+            continue
+        raw = proportions * total_tables
+        counts = np.floor(raw).astype(int)
+        for idx in np.argsort(-(raw - counts))[:total_tables - int(counts.sum())]:
+            counts[idx] += 1
+        cfg = RestaurantConfig(**{
+            **base_config.__dict__,
+            "tables_2": int(counts[0]), "tables_4": int(counts[1]),
+            "tables_6": int(counts[2]), "waiters": waiters, "chefs": chefs,
+        })
+        summaries = []
+        for rep in range(replications):
+            run_cfg = RestaurantConfig(**{**cfg.__dict__, "seed": cfg.seed + rep})
+            *_, summary = simulate_restaurant(run_cfg)
+            summaries.append(summary)
+        mean_wait = float(np.mean([s["Average table waiting time (min)"] for s in summaries]))
+        mean_throughput = float(np.mean([s["Throughput (groups/hour)"] for s in summaries]))
+        mean_completed = float(np.mean([s["Groups completed"] for s in summaries]))
+        cost = total_tables * table_cost + waiters * waiter_cost + chefs * chef_cost
+        feasible = mean_wait <= max_table_wait and mean_throughput >= min_throughput
+        candidates.append({
+            "Feasible": feasible, "Operating cost / shift": cost,
+            "2-seat tables": int(counts[0]), "4-seat tables": int(counts[1]),
+            "6-seat tables": int(counts[2]), "Total tables": total_tables,
+            "Waiters": waiters, "Chefs": chefs,
+            "Mean table wait (min)": mean_wait,
+            "Mean throughput (groups/hour)": mean_throughput,
+            "Mean groups completed": mean_completed,
+            "Wait-target violation (min)": max(0.0, mean_wait - max_table_wait),
+            "Throughput-target violation": max(0.0, min_throughput - mean_throughput),
+        })
+    if not candidates:
+        raise ValueError("No valid resource combinations were supplied.")
+    result = pd.DataFrame(candidates)
+    return result.sort_values(
+        ["Feasible", "Operating cost / shift", "Mean table wait (min)"],
+        ascending=[False, True, True], kind="stable").reset_index(drop=True)
+
 def distribution_profile(distribution, mean, std, minimum, maximum, custom_values=(), custom_probabilities=()):
     kind = distribution.lower()
     if kind == "fixed":
