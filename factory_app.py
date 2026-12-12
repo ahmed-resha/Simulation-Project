@@ -297,7 +297,7 @@ with tab4:
     req1, req2, req3 = st.columns(3)
     with req1:
         target_throughput = st.number_input("Minimum throughput (products/hour)", 1.0, None, max(1.0, float(summary["Throughput (products/hour)"])), 1.0, key="factory_opt_target")
-        opt_reps = st.number_input("Replications per allocation", 1, None, 5, 1, key="factory_opt_reps")
+        opt_reps = st.number_input("Replications per allocation", value=5, step=1, key="factory_opt_reps")
     with req2:
         available_budget = st.number_input("Maximum machine-purchase budget", min_value=0.0,
             value=float(sum(cfg.station_machine_purchase_costs[i] * cfg.station_machine_counts[i] for i in range(len(STATIONS)))),
@@ -310,7 +310,7 @@ with tab4:
     candidate_count = 1
     for low, high, step in machine_ranges:
         candidate_count *= len(range(low, high + 1, step))
-    st.caption(f"Search size: {candidate_count:,} allocations × {int(opt_reps)} replications each.")
+    st.caption(f"Search size: {candidate_count:,} allocations × {int(opt_reps)} replications = {candidate_count * int(opt_reps):,} simulation runs.")
 
     if st.button("Find optimal machine allocation", type="primary", key="factory_find_optimal"):
         with st.spinner("Evaluating machine-count combinations against throughput and both budgets..."):
