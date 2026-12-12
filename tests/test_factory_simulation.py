@@ -109,6 +109,21 @@ class ManufacturingSimulationTests(unittest.TestCase):
         self.assertIn("Mean total cost", results.columns)
         self.assertEqual(recommendation["Mean total cost"], results.loc[results["Target met"], "Mean total cost"].min())
 
+    def test_fixed_processing_and_reliability_distributions_return_exact_values(self):
+        rng = np.random.default_rng(7)
+        self.assertEqual(sample_distribution(rng, "Fixed", 4.25, 0, 1, 2, (), (), "processing"), 4.25)
+        self.assertEqual(sample_reliability_distribution(rng, "Fixed", 12.0, 0, 1, 2, (), (), "MTBF"), 12.0)
+        self.assertEqual(sample_reliability_distribution(rng, "Fixed", 3.5, 0, 1, 2, (), (), "repair"), 3.5)
+
+    def test_fixed_arrivals_and_station_processing_run(self):
+        cfg = FactoryConfig(horizon=60, arrival_distribution="Fixed", arrival_mean=2.0,
+            station_distributions=("Fixed",) * 4, cutting_mean=1.0, drilling_mean=1.0,
+            assembly_mean=1.0, inspection_mean=1.0, station_mtbf_distributions=("Fixed",) * 4,
+            station_mtbf=(100000.0,) * 4, station_repair_distributions=("Fixed",) * 4,
+            station_repair_mean=(1.0,) * 4, station_defect_probabilities=(0.0,) * 4)
+        _, _, summary = simulate_factory(cfg)
+        self.assertGreater(summary["Products arrived"], 0)
+
     def test_custom_distribution_is_sampled_according_to_pmf(self):
         rng = np.random.default_rng(123)
         draws = [
