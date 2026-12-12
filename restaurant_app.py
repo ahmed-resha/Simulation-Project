@@ -103,7 +103,7 @@ with tab1:
         ("Throughput", f"{summary['Throughput (customers/hour)']:.1f} customers/hr"),
         ("Total staff cost / hour", f"{total_staff_cost_per_hour:,.2f}"),
     ]
-    cols = st.columns(4)
+    cols = st.columns(len(metrics))
     for col, (label, value) in zip(cols, metrics):
         col.metric(label, value)
     st.subheader("Customer outcomes")
