@@ -168,7 +168,7 @@ with tab3:
     st.write("Define two complete restaurant policies independently. Each policy includes its operating period, seating capacity, staffing, customer group-size model, arrival model, and all service-time distributions. Both policies use matched replication seeds for a fair comparison.")
 
     def restaurant_policy_editor(label, prefix, defaults):
-        with st.expander(label, expanded=(prefix == "A")):
+        with st.expander(label, expanded=False):
             left, right = st.columns(2)
             with left:
                 st.markdown("**Operating setup and resources**")
