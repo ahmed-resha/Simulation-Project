@@ -317,7 +317,7 @@ with tab4:
         max_wait_target = st.number_input("Maximum average table wait (min)", 0.0, None, 10.0, 0.5, key="opt_max_wait")
         min_throughput_target = st.number_input("Minimum throughput (groups/hour)", 0.0, None, 5.0, 0.5, key="opt_min_throughput")
     with target2:
-        opt_reps = st.number_input("Replications per candidate", value=20, step=5, key="opt_reps")
+        opt_reps = st.number_input("Replications per candidate", min_value=1, value=20, step=5, key="opt_reps")
 
     table2_candidates = list(range(int(table2_min), int(table2_max) + 1, int(table2_step)))
     table4_candidates = list(range(int(table4_min), int(table4_max) + 1, int(table4_step)))
