@@ -83,3 +83,43 @@ streamlit run stock_app.py
 
 ## Dependencies
 See `requirements.txt` for Streamlit, NumPy, pandas, and Plotly.
+
+
+## 3. SmartRestaurant — Full-Service Restaurant Simulator
+
+A discrete-event simulation of a full-service restaurant with customer groups, differently sized tables, waiters, and kitchen chefs.
+
+### Run SmartRestaurant
+```bash
+pip install -r requirements.txt
+streamlit run restaurant_app.py
+```
+
+### Features
+- Exponential customer-group arrivals (Poisson process) and configurable party-size probabilities.
+- 2-, 4-, and 6-seat tables; each group is assigned the smallest available table that can accommodate it.
+- Separate waiter and chef resource pools with FIFO service queues.
+- Full service flow: arrival, seating, order taking, food preparation, serving, dining, cleaning, and table release.
+- Fixed, Normal, Uniform, and custom discrete distributions for service durations.
+- Table, waiter, and chef utilization; time-weighted queue lengths; average waiting times; throughput; and customer-flow statistics.
+- Event log, customer-group records, table statistics, and configuration-comparison CSV exports.
+- Repeated configuration comparisons with reproducible random seeds.
+- Four-section interface matching the other project applications: **Simulation & results**, **Input distributions**, **Configuration comparison**, and **Model explanation**.
+
+### Model assumptions
+- Customer groups arrive during the configured operating horizon. Inter-arrival times are Exponential.
+- Group sizes are sampled from the configured discrete probability distribution.
+- Tables are assigned in FIFO group-arrival order, using the smallest free table with sufficient capacity.
+- Waiters are shared resources and are occupied only during order taking, food serving, and table cleaning.
+- Chefs are shared resources and are occupied during food preparation.
+- A table remains occupied through dining and cleaning; it becomes available only when cleaning is complete.
+- The event engine drains customers who arrived before the end of the operating horizon so their service outcomes can be observed. Resource utilization and queue-length statistics are measured against the configured horizon.
+
+### Suggested experiments
+1. Increase the arrival rate and identify when table queues begin to grow.
+2. Add waiters while keeping tables and chefs fixed.
+3. Add chefs and observe whether the kitchen remains the bottleneck.
+4. Compare table mixes for different party-size distributions.
+5. Compare service performance and throughput against staffing and table operating costs.
+
+The simulation engine is tested with the same command shown in the Tests section above.
