@@ -17,11 +17,17 @@ class RestaurantConfig:
     arrival_max: float = 8.0
     arrival_custom_values: Tuple[float, ...] = (2.0, 4.0, 6.0, 8.0)
     arrival_custom_probabilities: Tuple[float, ...] = (0.1, 0.4, 0.4, 0.1)
+    delivery_arrival_distribution: str = "Normal"
+    delivery_arrival_mean: float = 8.0
+    delivery_arrival_std: float = 2.0
+    delivery_arrival_min: float = 3.0
+    delivery_arrival_max: float = 13.0
+    delivery_arrival_custom_values: Tuple[float, ...] = (4.0, 8.0, 12.0)
+    delivery_arrival_custom_probabilities: Tuple[float, ...] = (0.25, 0.5, 0.25)
     tables: int = 11
     waiters: int = 3
     chefs: int = 3
     delivery_staff: int = 2
-    delivery_probability: float = 0.3
     order_distribution: str = "Normal"
     order_mean: float = 3.0
     order_std: float = 0.7
@@ -118,13 +124,9 @@ def _sample(cfg, rng, prefix):
 def _validate_config(cfg):
     if cfg.horizon <= 0:
         raise ValueError("Simulation horizon must be positive.")
-    if cfg.tables < 0 or cfg.waiters < 1 or cfg.chefs < 1 or cfg.delivery_staff < 1:
-        raise ValueError("Tables cannot be negative; at least one waiter, chef, and delivery worker are required.")
-    if cfg.delivery_probability < 0 or cfg.delivery_probability > 1:
-        raise ValueError("Delivery probability must be between 0 and 1.")
-    if cfg.tables < 1 and cfg.delivery_probability < 1:
-        raise ValueError("At least one table is required when dine-in customers are enabled.")
-    for prefix in ("arrival", "order", "cook", "serve", "dining", "cleaning", "delivery"):
+    if cfg.tables < 1 or cfg.waiters < 1 or cfg.chefs < 1 or cfg.delivery_staff < 1:
+        raise ValueError("At least one table, waiter, chef, and delivery worker is required.")
+    for prefix in ("arrival", "delivery_arrival", "order", "cook", "serve", "dining", "cleaning", "delivery"):
         if getattr(cfg, prefix + "_distribution").lower() == "custom":
             _validate_weights(getattr(cfg, prefix + "_custom_values"),
                               getattr(cfg, prefix + "_custom_probabilities"), prefix.title())
@@ -222,8 +224,7 @@ def simulate_restaurant(cfg: RestaurantConfig):
             waiter_queue.append((cid, "Order taking", now))
             start_waiters(now)
 
-    def arrive(now, cid):
-        channel = "Delivery" if rng.random() < cfg.delivery_probability else "Dine-in"
+    def arrive(now, cid, channel):
         customers[cid] = {"Arrival": now, "Channel": channel, "Table": None}
         totals["arrived"] += 1
         totals["delivery" if channel == "Delivery" else "dine_in"] += 1
@@ -239,21 +240,21 @@ def simulate_restaurant(cfg: RestaurantConfig):
             record(now, "Joined table queue", cid)
             seat_waiting(now)
 
-    time, cid = 0.0, 0
-    while True:
-        time += sample_duration(rng, cfg.arrival_distribution, cfg.arrival_mean, cfg.arrival_std,
-            cfg.arrival_min, cfg.arrival_max, cfg.arrival_custom_values,
-            cfg.arrival_custom_probabilities, "Arrival interval")
-        if time > cfg.horizon:
-            break
-        cid += 1
-        push(time, "arrival", cid)
+    cid = 0
+    for channel, prefix in (("Dine-in", "arrival"), ("Delivery", "delivery_arrival")):
+        time = 0.0
+        while True:
+            time += _sample(cfg, rng, prefix)
+            if time > cfg.horizon:
+                break
+            cid += 1
+            push(time, "arrival", (cid, channel))
 
     while events:
         now, _, kind, payload = heapq.heappop(events)
         update_areas(now)
         if kind == "arrival":
-            arrive(now, payload)
+            arrive(now, payload[0], payload[1])
         elif kind == "waiter_done":
             customer, worker, task = payload
             waiter_busy[worker] = False
@@ -390,11 +391,6 @@ def find_optimal_restaurant_configuration(base_config: RestaurantConfig, table_c
     total_runs = len(combinations) * replications
     completed_runs = 0
     for tables, waiters, chefs, delivery_staff in combinations:
-        if tables < 1 and base_config.delivery_probability < 1:
-            completed_runs += replications
-            if progress_callback:
-                progress_callback(completed_runs, total_runs)
-            continue
         cfg = RestaurantConfig(**{**base_config.__dict__, "tables": int(tables),
             "waiters": int(waiters), "chefs": int(chefs),
             "delivery_staff": int(delivery_staff)})
