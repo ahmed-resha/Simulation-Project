@@ -81,7 +81,7 @@ def make_config(**overrides):
     return RestaurantConfig(**args)
 
 cfg = make_config()
-tab1, tab2, tab3, tab4, tab5 = st.tabs(["Simulation & results", "Input distributions", "Configuration comparison", "Optimal policy finder", "Model explanation"])
+tab1, tab2, tab3, tab4, tab5 = st.tabs(["Simulation & results", "Input distributions", "Policy comparison", "Optimal policy finder", "Model explanation"])
 
 with tab1:
     try:
@@ -160,41 +160,92 @@ with tab2:
         st.dataframe(profile,hide_index=True,use_container_width=True)
 
 with tab3:
-    st.subheader("Configuration comparison")
-    st.write("Compare two independently configured restaurant layouts and staffing plans. Replications use matched seed offsets for repeatable comparisons.")
-    col1,col2=st.columns(2)
-    with col1:
-        st.markdown("**Configuration A**")
-        a_tables=st.number_input("A — total tables",1,100,11)
-        a_waiters=st.number_input("A — waiters",1,50,3)
-        a_chefs=st.number_input("A — chefs",1,50,3)
-        a_arrival=st.number_input("A — mean arrival interval",0.1,120.0,5.0,0.5)
-        a_cook=st.number_input("A — mean cooking time",0.1,300.0,12.0,0.5)
-    with col2:
-        st.markdown("**Configuration B**")
-        b_tables=st.number_input("B — total tables",1,100,14)
-        b_waiters=st.number_input("B — waiters",1,50,4)
-        b_chefs=st.number_input("B — chefs",1,50,4)
-        b_arrival=st.number_input("B — mean arrival interval",0.1,120.0,5.0,0.5)
-        b_cook=st.number_input("B — mean cooking time",0.1,300.0,12.0,0.5)
-    reps=st.slider("Replications per configuration",5,100,30,5,key="restaurant_reps")
-    if st.button("Compare configurations",type="primary",key="restaurant_compare"):
-        def split_tables(total):
-            return (max(0,int(total)//3), max(0,int(total)*2//3), 0)
-        ta=split_tables(a_tables); tb=split_tables(b_tables)
-        ca=make_config(tables_2=ta[0],tables_4=ta[1],tables_6=ta[2],waiters=int(a_waiters),chefs=int(a_chefs),arrival_mean=float(a_arrival),cook_mean=float(a_cook))
-        cb=make_config(tables_2=tb[0],tables_4=tb[1],tables_6=tb[2],waiters=int(b_waiters),chefs=int(b_chefs),arrival_mean=float(b_arrival),cook_mean=float(b_cook))
-        with st.spinner("Running matched replications..."):
-            result=compare_restaurant_configurations({"Configuration A":ca,"Configuration B":cb},int(reps))
-        st.session_state["restaurant_comparison"]=result
+    st.subheader("Policy comparison")
+    st.write("Define two complete restaurant policies independently. Each policy includes its operating period, seating capacity, staffing, customer group-size model, arrival model, and all service-time distributions. Both policies use matched replication seeds for a fair comparison.")
+
+    def restaurant_policy_editor(label, prefix, defaults):
+        with st.expander(label, expanded=(prefix == "A")):
+            left, right = st.columns(2)
+            with left:
+                st.markdown("**Operating setup and resources**")
+                p_horizon = st.number_input("Operating period (minutes)", 60, 1440, int(defaults.horizon), 30, key=f"{prefix}_horizon")
+                p_tables2 = st.number_input("2-seat tables", 0, 50, int(defaults.tables_2), key=f"{prefix}_tables2")
+                p_tables4 = st.number_input("4-seat tables", 0, 50, int(defaults.tables_4), key=f"{prefix}_tables4")
+                p_tables6 = st.number_input("6-seat tables", 0, 50, int(defaults.tables_6), key=f"{prefix}_tables6")
+                p_waiters = st.number_input("Waiters", 1, 50, int(defaults.waiters), key=f"{prefix}_waiters")
+                p_chefs = st.number_input("Chefs", 1, 50, int(defaults.chefs), key=f"{prefix}_chefs")
+                st.markdown("**Customer arrivals and group sizes**")
+                arrival_defaults = (defaults.arrival_distribution, defaults.arrival_mean, defaults.arrival_std, defaults.arrival_min, defaults.arrival_max, defaults.arrival_custom_values, defaults.arrival_custom_probabilities)
+                p_arrival = distribution_controls("Group inter-arrival time", f"{prefix}_arrival", arrival_defaults)
+                gv = st.text_input("Possible group sizes", ", ".join(map(str, defaults.group_values)), key=f"{prefix}_group_values")
+                gp = st.text_input("Group-size probabilities", ", ".join(map(str, defaults.group_probabilities)), key=f"{prefix}_group_probs")
+                try:
+                    p_group_values = tuple(int(x.strip()) for x in gv.split(",") if x.strip())
+                    p_group_probs = tuple(float(x.strip()) for x in gp.split(",") if x.strip())
+                except ValueError:
+                    st.error(f"{label}: group sizes must be integers and probabilities numeric.")
+                    st.stop()
+            with right:
+                st.markdown("**Service-time distributions**")
+                service_specs = {}
+                for field, title in (("order", "Order taking"), ("cook", "Food preparation"), ("serve", "Food serving"), ("dining", "Dining"), ("cleaning", "Table cleaning")):
+                    d = {
+                        "order": (defaults.order_distribution, defaults.order_mean, defaults.order_std, defaults.order_min, defaults.order_max, defaults.order_custom_values, defaults.order_custom_probabilities),
+                        "cook": (defaults.cook_distribution, defaults.cook_mean, defaults.cook_std, defaults.cook_min, defaults.cook_max, defaults.cook_custom_values, defaults.cook_custom_probabilities),
+                        "serve": (defaults.serve_distribution, defaults.serve_mean, defaults.serve_std, defaults.serve_min, defaults.serve_max, defaults.serve_custom_values, defaults.serve_custom_probabilities),
+                        "dining": (defaults.dining_distribution, defaults.dining_mean, defaults.dining_std, defaults.dining_min, defaults.dining_max, defaults.dining_custom_values, defaults.dining_custom_probabilities),
+                        "cleaning": (defaults.cleaning_distribution, defaults.cleaning_mean, defaults.cleaning_std, defaults.cleaning_min, defaults.cleaning_max, defaults.cleaning_custom_values, defaults.cleaning_custom_probabilities),
+                    }[field]
+                    service_specs[field] = distribution_controls(title, f"{prefix}_{field}", d)
+            updates = {
+                "horizon": float(p_horizon), "tables_2": int(p_tables2), "tables_4": int(p_tables4),
+                "tables_6": int(p_tables6), "waiters": int(p_waiters), "chefs": int(p_chefs),
+                "group_values": p_group_values, "group_probabilities": p_group_probs,
+                "arrival_distribution": p_arrival[0], "arrival_mean": p_arrival[1], "arrival_std": p_arrival[2],
+                "arrival_min": p_arrival[3], "arrival_max": p_arrival[4],
+                "arrival_custom_values": p_arrival[5], "arrival_custom_probabilities": p_arrival[6],
+            }
+            for field, spec in service_specs.items():
+                updates.update({
+                    f"{field}_distribution": spec[0], f"{field}_mean": spec[1], f"{field}_std": spec[2],
+                    f"{field}_min": spec[3], f"{field}_max": spec[4],
+                    f"{field}_custom_values": spec[5], f"{field}_custom_probabilities": spec[6],
+                })
+            return RestaurantConfig(**{**defaults.__dict__, **updates, "seed": int(seed)})
+
+    policy_a = restaurant_policy_editor("Policy A", "restaurant_policy_a", cfg)
+    policy_b_defaults = RestaurantConfig(**{
+        **cfg.__dict__,
+        "tables_2": max(0, cfg.tables_2 + 1),
+        "waiters": min(50, cfg.waiters + 1),
+        "chefs": min(50, cfg.chefs + 1),
+    })
+    policy_b = restaurant_policy_editor("Policy B", "restaurant_policy_b", policy_b_defaults)
+    reps_compare = st.slider("Replications for each policy", 5, 100, 30, 5, key="restaurant_policy_reps")
+
+    if st.button("Compare policies", type="primary", key="restaurant_compare"):
+        try:
+            with st.spinner("Running both policies with matched random seeds..."):
+                result = compare_restaurant_configurations({"Policy A": policy_a, "Policy B": policy_b}, int(reps_compare))
+            st.session_state["restaurant_comparison"] = result
+        except ValueError as exc:
+            st.error(str(exc))
+
     if "restaurant_comparison" in st.session_state:
-        result=st.session_state["restaurant_comparison"]
-        st.dataframe(result,use_container_width=True,hide_index=True)
-        metric=st.selectbox("Performance measure",["Groups completed","Average table waiting time (min)","Average total time in restaurant (min)","Table utilization (%)","Waiter utilization (%)","Chef utilization (%)","Throughput (groups/hour)"],key="restaurant_metric")
-        plot=result[["Configuration",f"Mean {metric}",f"Std. dev. {metric}"]].rename(columns={f"Mean {metric}":"Average",f"Std. dev. {metric}":"Standard deviation"})
-        fig=px.bar(plot,x="Configuration",y="Average",error_y="Standard deviation",title=f"Configuration comparison — {metric}")
-        st.plotly_chart(fig,use_container_width=True)
-        st.download_button("Download comparison (CSV)",result.to_csv(index=False).encode("utf-8"),"smartrestaurant_configuration_comparison.csv","text/csv")
+        result = st.session_state["restaurant_comparison"]
+        st.subheader("Policy inputs and average results")
+        st.dataframe(result, use_container_width=True, hide_index=True)
+        comparison_metrics = [
+            "Mean Groups completed", "Mean Customers served", "Mean Average table waiting time (min)",
+            "Mean Average total time in restaurant (min)", "Mean Table utilization (%)",
+            "Mean Waiter utilization (%)", "Mean Chef utilization (%)", "Mean Throughput (groups/hour)",
+        ]
+        available_metrics = [m for m in comparison_metrics if m in result.columns]
+        plot_data = result[["Configuration"] + available_metrics].melt(id_vars="Configuration", var_name="Metric", value_name="Value")
+        fig = px.bar(plot_data, x="Metric", y="Value", color="Configuration", barmode="group", title="Policy performance comparison")
+        st.plotly_chart(fig, use_container_width=True)
+        st.download_button("Download policy comparison (CSV)", result.to_csv(index=False).encode("utf-8"),
+                           "smartrestaurant_policy_comparison.csv", "text/csv")
 
 with tab4:
     st.subheader("Optimal resource variables finder")
