@@ -313,12 +313,15 @@ with tab4:
     st.caption(f"Search size: {candidate_count:,} allocations × {int(opt_reps)} replications = {candidate_count * int(opt_reps):,} simulation runs.")
 
     if st.button("Find optimal machine allocation", type="primary", key="factory_find_optimal"):
-        with st.spinner("Evaluating machine-count combinations against throughput and both budgets..."):
-            try:
-                opt_results, recommendation = find_optimal_machine_counts(
-                    cfg, float(target_throughput), float(available_budget),
-                    float(available_hourly_budget), replications=int(opt_reps),
-                    machine_ranges=tuple(machine_ranges))
+        progress = st.progress(0, text="Starting machine-allocation search...")
+        def update_factory_progress(completed, total):
+            progress.progress(completed / total, text=f"Evaluating allocations: {completed:,} / {total:,}")
+        try:
+            opt_results, recommendation = find_optimal_machine_counts(
+                cfg, float(target_throughput), float(available_budget),
+                float(available_hourly_budget), replications=int(opt_reps),
+                machine_ranges=tuple(machine_ranges), progress_callback=update_factory_progress)
+            progress.progress(1.0, text="Machine-allocation search complete.")
                 st.session_state["factory_machine_optimizer_results"] = opt_results
                 st.session_state["factory_machine_optimizer_recommendation"] = recommendation
             except ValueError as exc:
