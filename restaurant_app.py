@@ -341,12 +341,12 @@ with tab4:
                 min_throughput=float(min_throughput_target),
                 progress_callback=update_restaurant_progress)
             progress.progress(1.0, text="Restaurant resource search complete.")
-                st.session_state["restaurant_optimal_result"] = optimal_result
-                st.session_state["restaurant_optimal_targets"] = {
-                    "wait": float(max_wait_target),
-                    "throughput": float(min_throughput_target)}
-            except ValueError as exc:
-                st.error(str(exc))
+            st.session_state["restaurant_optimal_result"] = optimal_result
+            st.session_state["restaurant_optimal_targets"] = {
+                "wait": float(max_wait_target),
+                "throughput": float(min_throughput_target)}
+        except ValueError as exc:
+            st.error(str(exc))
 
     if "restaurant_optimal_result" in st.session_state:
         optimal_result = st.session_state["restaurant_optimal_result"]
