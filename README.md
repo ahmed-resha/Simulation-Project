@@ -83,3 +83,31 @@ streamlit run stock_app.py
 
 ## Dependencies
 See `requirements.txt` for Streamlit, NumPy, pandas, and Plotly.
+
+
+## 3. SmartER — Hospital Emergency Department Simulator
+
+A discrete-event emergency department model: **Patient arrival → triage → priority queue → treatment → discharge**.
+
+### Run SmartER
+```bash
+pip install -r requirements.txt
+streamlit run hospital_app.py
+```
+
+### Features
+- Stochastic patient inter-arrival times using Exponential, Normal, Uniform, or custom discrete distributions.
+- Critical, Urgent, and Standard triage categories with configurable probabilities.
+- Priority-based, non-preemptive treatment queue.
+- Shared doctor and nurse resources: every treatment requires one doctor and one nurse simultaneously.
+- Triage and category-dependent treatment durations with configurable distributions.
+- Patient-level results, event log, queue statistics, resource utilization, and CSV exports.
+- Side-by-side staffing/configuration comparison using matched random seeds and repeated replications.
+- Same four-section navigation as the existing applications: Simulation & results, Input distributions, Configuration comparison, and Model explanation.
+
+### Model assumptions
+- One shared queue is used after triage; service priority is Critical, then Urgent, then Standard. Arrival time breaks ties within a priority level.
+- Treatment is non-preemptive; a patient already receiving treatment is not interrupted by a later critical arrival.
+- A treatment requires a doctor and a nurse simultaneously; both resources are released at discharge.
+- The simulation has a finite horizon. Patients not discharged by the horizon are counted as remaining.
+- The model does not include inpatient bed capacity, ambulance diversion, physician specialization, or shift changes.
