@@ -129,6 +129,25 @@ with tab1:
 with tab2:
     st.subheader("Input distribution validation")
     st.caption("The charts display the theoretical input profiles used by the simulation.")
+
+    st.markdown("### Customer group-size distribution")
+    st.caption("Possible party sizes and their normalized probabilities. These values determine how many customers arrive together in each group.")
+    if len(party_values) != len(party_probs) or not party_values or any(size <= 0 for size in party_values) or any(prob < 0 for prob in party_probs) or sum(party_probs) <= 0:
+        st.error("Group sizes must be positive integers with matching non-negative probabilities whose sum is greater than zero.")
+    else:
+        normalized_party_probs = [prob / sum(party_probs) for prob in party_probs]
+        group_profile = pd.DataFrame({
+            "Group size (customers)": party_values,
+            "Theoretical probability": normalized_party_probs,
+        })
+        group_fig = px.bar(
+            group_profile, x="Group size (customers)", y="Theoretical probability",
+            title="Possible customer group sizes",
+        )
+        group_fig.update_layout(xaxis=dict(dtick=1), yaxis=dict(tickformat=".0%"))
+        st.plotly_chart(group_fig, use_container_width=True)
+        st.dataframe(group_profile, hide_index=True, use_container_width=True)
+
     profiles=[("Group inter-arrival",arrivals),( "Order taking",order),("Food preparation",cook),("Food serving",serve),("Dining",dining),("Table cleaning",cleaning)]
     for label,spec in profiles:
         kind,mean,std,low,high,values,probs=spec
