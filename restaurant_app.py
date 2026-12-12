@@ -206,8 +206,7 @@ with tab4:
         ("Dine-in arrival distribution", cfg.arrival_distribution),
         ("Delivery arrival distribution", cfg.delivery_arrival_distribution),
         ("Delivery arrival mean / fixed interval (min)", cfg.delivery_arrival_mean), ("Waiter hourly salary", waiter_cost),
-        ("Chef hourly salary", chef_cost), ("Delivery worker hourly salary", delivery_cost),
-        ("Customer inter-arrival distribution", cfg.arrival_distribution)]
+        ("Chef hourly salary", chef_cost), ("Delivery worker hourly salary", delivery_cost)]
     for field, title in (("order","Order taking"),("cook","Food preparation"),("serve","Food serving"),("dining","Dining"),("cleaning","Table cleaning"),("delivery","Delivery travel time")):
         fixed.append((title+" distribution", getattr(cfg, field+"_distribution")))
         fixed.append((title+" mean / fixed value (min)", getattr(cfg, field+"_mean")))
@@ -265,6 +264,7 @@ with tab4:
             st.warning("No candidate meets both service targets. The closest candidates are shown below.")
         st.dataframe(result, use_container_width=True, hide_index=True)
         st.plotly_chart(px.imshow(result.pivot_table(index="Tables", columns="Waiters", values="Mean throughput (customers/hour)", aggfunc="mean"), labels={"color":"Customers/hour"}, title="Throughput by tables and waiters", aspect="auto"), use_container_width=True)
+        st.caption("Mean delivery waiting time is the average time a prepared delivery order waits in the delivery queue before a delivery worker starts the trip. It is reported for each candidate but is not currently a feasibility constraint.")
         st.download_button("Download optimization results (CSV)", result.to_csv(index=False).encode(), "restaurant_optimal_policy.csv", "text/csv")
 
 with tab5:
@@ -324,7 +324,7 @@ $$
 W_j=s_j-a_j
 $$
 
-The reported average waiting times are for the table, waiter, and delivery queues. The kitchen queue length is reported, but kitchen waiting time is not a summary metric.
+The reported average waiting times are for the table, waiter, and delivery queues. Delivery waiting time is measured from when food preparation finishes and the order joins the delivery queue until a delivery worker starts the trip. It does not include kitchen waiting or delivery travel time. The kitchen queue length is reported, but kitchen waiting time is not a summary metric.
 
 ### 4. Resource utilization
 
