@@ -233,6 +233,8 @@ with tab4:
         min_rate = st.number_input("Minimum throughput (customers/hour)", 0.0, None, 5.0, 1.0)
     with r3:
         reps_opt = st.number_input("Replications", 1, None, 5, 1, key="restaurant_opt_reps")
+    max_staff_cost_per_hour = st.number_input("Maximum staff cost per hour", 0.0, None,
+        float(total_staff_cost_per_hour), 10.0, key="restaurant_opt_max_staff_cost")
     candidates = ((int(tmax)-int(tmin))//int(tstep)+1) * ((int(wmax)-int(wmin))//int(wstep)+1) * ((int(cmax)-int(cmin))//int(cstep)+1) * ((int(dmax)-int(dmin))//int(dstep)+1)
     st.caption(f"Search size: {candidates:,} resource combinations × {int(reps_opt)} replications = {candidates * int(reps_opt):,} total simulations.")
     if st.button("Find optimal policy", type="primary"):
