@@ -270,3 +270,57 @@ with tab5:
 
     Waiters, chefs, tables, and delivery workers are limited-capacity resources. Customers may wait in the corresponding queues when all resources are busy. The model records arrivals, completions, waiting times, queue lengths, utilization, and throughput. Arrivals stop at the operating horizon, while customers and orders already admitted are allowed to finish.
     """)
+
+    st.markdown(r"""
+### Random input distributions
+
+The two arrival streams are sampled independently: dine-in inter-arrival time and delivery-order inter-arrival time. The same duration sampler is used for order taking, cooking, serving, dining, table cleaning, and delivery travel time.
+
+For a configured Normal duration, samples are repeatedly drawn until positive:
+$$Y\sim\mathcal N(\mu,\sigma^2),\qquad X=Y\mid Y>0.$$
+For Fixed, $X=c$. For Uniform, $X\sim U(a,b)$ with configured positive bounds. For a custom discrete distribution with values $x_j$ and weights $w_j$:
+$$p_j=\frac{w_j}{\sum_{k=1}^nw_k},\qquad P(X=x_j)=p_j.$$
+Sampling stops after at most 1,000 Normal attempts; if all attempts are non-positive, the sampler raises a validation error. Custom weights must be non-negative, have a positive sum, and match the number of values; all durations/intervals must be positive.
+
+### Queueing, waiting-time, and resource equations
+
+For each queue $q$, let $Q_q(t)$ be the number waiting (not including customers currently receiving service). The time-weighted average queue length over operating horizon $H$ is:
+$$\bar Q_q=\frac1H\int_0^HQ_q(t)\,dt
+=\frac1H\sum_kQ_{q,k}(t_{k+1}-t_k).$$
+The engine accumulates each queue's area between consecutive events and divides by $H$. The four queues are table, waiter, kitchen, and delivery.
+
+For a customer/order $j$ entering queue $q$ at time $a_{jq}$ and starting service at time $s_{jq}$:
+$$W_{jq}=s_{jq}-a_{jq},\qquad
+\bar W_q=\frac1{n_q}\sum_{j=1}^{n_q}W_{jq}.$$
+The reported table, waiter, and delivery waiting times are arithmetic means of recorded waits; kitchen wait is recorded per customer but is not included as a summary metric.
+
+Let $B_r$ be the accumulated busy minutes of resource pool $r$, $c_r$ its number of parallel resources, and $H$ the configured horizon. Resource utilization is:
+$$U_r(\%)=100\frac{B_r}{c_rH}.$$
+For tables, busy time is measured from seating until table cleaning finishes and is clipped to the operating horizon. Waiter busy time includes order taking, serving, and cleaning. Chef busy time includes food preparation. Delivery-worker busy time includes delivery travel. The reported percentages are capped at 100%.
+
+### Completion, flow time, and throughput
+
+For every completed dine-in customer or delivered order $j$:
+$$F_j=t_{j,departure}-t_{j,arrival},\qquad
+\bar F=\frac1n\sum_{j=1}^nF_j.$$
+The completion set combines dine-in departures after cleaning and completed delivery orders. Throughput is:
+$$TH=\frac{N_{dine}+N_{delivery}}{H/60}
+\quad\text{customers or orders per hour}.$$
+Customers who remain in the table queue at closing are counted as unable to get a table; customers and orders already admitted to service are allowed to finish after the arrival horizon. Queue areas and utilization denominators remain based on the configured operating horizon.
+
+### Resource-allocation objective
+
+For a candidate staffing combination $(T,W,C,D)$, where the entries are table, waiter, chef, and delivery-worker counts, the configured per-shift staffing cost is:
+$$C_{staff}=Wc_W+Cc_C+Dc_D.$$
+A candidate is feasible only when its mean table wait is no greater than the configured maximum and its mean throughput is at least the configured minimum:
+$$\bar W_{table}\leq W_{max},\qquad \overline{TH}\geq TH_{min}.$$
+The search sorts feasible candidates first, then by lower staffing cost and lower mean table wait. Tables do not have a cost term in this objective.
+
+### Replication statistics
+
+For a metric $X$ observed in $R$ replications:
+$$\bar X=\frac1R\sum_{r=1}^RX_r,$$
+$$s_X=\sqrt{\frac1{R-1}\sum_{r=1}^R(X_r-\bar X)^2}.$$
+When $R=1$, the displayed standard deviation is set to zero.
+""")
+
