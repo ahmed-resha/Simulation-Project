@@ -84,7 +84,6 @@ with st.sidebar:
 
     st.header("Cost and shelf-life parameters")
     c_order = st.number_input("Ordering cost per order", 0.0, None, 40.0, 5.0)
-    c_delivery = st.number_input("Delivery cost per order", 0.0, None, 15.0, 5.0)
     c_hold = st.number_input("Holding cost / unit / day", 0.0, None, 0.15, 0.05, format="%.2f")
     c_short = st.number_input("Shortage cost / unit", 0.0, None, 8.0, 1.0)
     c_expiry = st.number_input("Expiry cost / unit", 0.0, None, 2.0, 0.5)
@@ -103,7 +102,7 @@ cfg = Config(
     lead_time_custom_values=tuple(lead_custom_values),
     lead_time_custom_probabilities=tuple(lead_custom_probabilities),
     ordering_cost=float(c_order),
-    delivery_cost=float(c_delivery), holding_cost_per_unit_day=float(c_hold),
+    holding_cost_per_unit_day=float(c_hold),
     shortage_cost_per_unit=float(c_short), expiry_cost_per_unit=float(c_expiry),
     shelf_life_days=int(shelf), seed=int(seed),
 )
@@ -137,8 +136,8 @@ with tab1:
         st.plotly_chart(demand_fig, use_container_width=True)
     with right:
         cost_data = pd.DataFrame({
-            "Cost component": ["Ordering", "Delivery", "Holding", "Shortage", "Expiry"],
-            "Cost": [summary["Ordering cost"], summary["Delivery cost"], summary["Holding cost"],
+            "Cost component": ["Ordering", "Holding", "Shortage", "Expiry"],
+            "Cost": [summary["Ordering cost"], summary["Holding cost"],
                      summary["Shortage cost"], summary["Expiry cost"]],
         })
         cost_fig = px.pie(cost_data, names="Cost component", values="Cost", title="Total cost breakdown", hole=0.35)
@@ -178,7 +177,6 @@ with tab4:
         ("Lead-time custom values (days)", fmt(cfg.lead_time_custom_values)),
         ("Lead-time custom probabilities", fmt(cfg.lead_time_custom_probabilities)),
         ("Ordering cost per order", cfg.ordering_cost),
-        ("Delivery cost per order", cfg.delivery_cost),
         ("Holding cost per unit per day", cfg.holding_cost_per_unit_day),
         ("Shortage cost per unit", cfg.shortage_cost_per_unit),
         ("Expiry cost per unit", cfg.expiry_cost_per_unit),
@@ -331,7 +329,6 @@ with tab3:
                     p_lead_probs = tuple(float(x.strip()) for x in lp.split(",") if x.strip())
             with right:
                 p_order = st.number_input("Ordering cost per order", 0.0, None, float(defaults.ordering_cost), 1.0, key=f"{prefix}_order")
-                p_delivery = st.number_input("Delivery cost per order", 0.0, None, float(defaults.delivery_cost), 1.0, key=f"{prefix}_delivery")
                 p_holding = st.number_input("Holding cost per unit per day", 0.0, None, float(defaults.holding_cost_per_unit_day), 0.05, key=f"{prefix}_holding")
                 p_shortage = st.number_input("Shortage cost per unit", 0.0, None, float(defaults.shortage_cost_per_unit), 0.5, key=f"{prefix}_shortage")
                 p_expiry = st.number_input("Expiry cost per unit", 0.0, None, float(defaults.expiry_cost_per_unit), 0.5, key=f"{prefix}_expiry")
@@ -344,7 +341,7 @@ with tab3:
                 lead_time_distribution=p_lead_dist, lead_time_mean=float(p_lead_mean), lead_time_std=float(p_lead_std),
                 lead_time_min=int(p_lead_min), lead_time_max=int(p_lead_max),
                 lead_time_custom_values=tuple(p_lead_values), lead_time_custom_probabilities=tuple(p_lead_probs),
-                ordering_cost=float(p_order), delivery_cost=float(p_delivery), holding_cost_per_unit_day=float(p_holding),
+                ordering_cost=float(p_order), holding_cost_per_unit_day=float(p_holding),
                 shortage_cost_per_unit=float(p_shortage), expiry_cost_per_unit=float(p_expiry),
                 shelf_life_days=int(p_shelf), seed=int(seed)
             )
@@ -372,11 +369,11 @@ with tab3:
             ("Lead-time distribution", "lead_time_distribution"), ("Lead-time mean", "lead_time_mean"),
             ("Lead-time std", "lead_time_std"), ("Lead-time minimum", "lead_time_min"),
             ("Lead-time maximum", "lead_time_max"), ("Ordering cost", "ordering_cost"),
-            ("Delivery cost", "delivery_cost"), ("Holding cost/unit/day", "holding_cost_per_unit_day"),
+            ("Holding cost/unit/day", "holding_cost_per_unit_day"),
             ("Shortage cost/unit", "shortage_cost_per_unit"), ("Expiry cost/unit", "expiry_cost_per_unit"),
             ("Shelf life", "shelf_life_days")
         ]
-        metric_fields = ["Total cost", "Ordering cost", "Delivery cost", "Holding cost", "Shortage cost",
+        metric_fields = ["Total cost", "Ordering cost", "Holding cost", "Shortage cost",
                          "Expiry cost", "Service level (%)", "Unmet demand", "Orders placed", "Expired units",
                          "Stockout days", "Average ending inventory"]
         for name, policy in (("Policy A", policy_a), ("Policy B", policy_b)):
@@ -486,10 +483,10 @@ C_{s,t}=S_tc_s,\qquad
 C_{e,t}=E_tc_e
 $$
 
-Each order placed incurs ordering and delivery costs. For $n_o$ orders:
+Each order placed incurs an ordering cost. For $n_o$ orders:
 
 $$
-C_{total}=n_o(c_o+c_d)+
+C_{total}=n_oc_o+
 \sum_{t=1}^{T}(C_{h,t}+C_{s,t}+C_{e,t})
 $$
 
