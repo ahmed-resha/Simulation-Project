@@ -418,6 +418,7 @@ def find_optimal_restaurant_configuration(base_config: RestaurantConfig, table_c
             if progress_callback:
                 progress_callback(completed_runs, total_runs)
         mean_wait = float(np.mean([x["Average table waiting time (min)"] for x in summaries]))
+        mean_delivery_wait = float(np.mean([x["Average delivery waiting time (min)"] for x in summaries]))
         throughput = float(np.mean([x["Throughput (customers/hour)"] for x in summaries]))
         served = float(np.mean([x["Total customers served"] for x in summaries]))
         cost_per_hour = waiters * waiter_cost + chefs * chef_cost + delivery_staff * delivery_staff_cost
@@ -426,6 +427,7 @@ def find_optimal_restaurant_configuration(base_config: RestaurantConfig, table_c
         candidates.append({"Feasible": feasible, "Staff cost / hour": cost_per_hour,
             "Tables": int(tables), "Waiters": int(waiters), "Chefs": int(chefs),
             "Delivery workers": int(delivery_staff), "Mean table wait (min)": mean_wait,
+            "Mean delivery wait (min)": mean_delivery_wait,
             "Mean throughput (customers/hour)": throughput, "Mean customers served": served,
             "Wait-target violation (min)": max(0.0, mean_wait - max_table_wait),
             "Throughput-target violation": max(0.0, min_throughput - throughput)})
