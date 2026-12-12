@@ -46,7 +46,11 @@ def _validate_custom(values, probabilities, label):
 def _sample_integer(rng, distribution, mean, std, minimum, maximum,
                     custom_values, custom_probabilities, label):
     dist = distribution.lower()
-    if dist == "normal":
+    if dist == "fixed":
+        if not np.isfinite(mean) or mean < 0 or int(mean) != mean:
+            raise ValueError(f"{label}: Fixed value must be a non-negative whole number.")
+        value = int(mean)
+    elif dist == "normal":
         value = round(rng.normal(mean, max(0.0, std)))
     elif dist == "uniform":
         low, high = int(minimum), int(maximum)
@@ -59,7 +63,7 @@ def _sample_integer(rng, distribution, mean, std, minimum, maximum,
         probabilities /= probabilities.sum()
         value = rng.choice(np.asarray(custom_values, dtype=int), p=probabilities)
     else:
-        raise ValueError(f"{label} distribution must be Normal, Uniform, or Custom.")
+        raise ValueError(f"{label} distribution must be Fixed, Normal, Uniform, or Custom.")
     return max(0, int(value))
 
 
@@ -80,7 +84,12 @@ def distribution_profile(distribution: str, mean: float, std: float,
                          custom_values=(), custom_probabilities=()) -> pd.DataFrame:
     """Exact discrete PMF after applying the simulator's integer sampling rules."""
     dist = distribution.lower()
-    if dist == "uniform":
+    if dist == "fixed":
+        if not np.isfinite(mean) or mean < 0 or int(mean) != mean:
+            raise ValueError("Fixed value must be a non-negative whole number.")
+        values = np.array([int(mean)], dtype=int)
+        probabilities = np.array([1.0])
+    elif dist == "uniform":
         low, high = int(minimum), int(maximum)
         if low < 0 or high < low:
             raise ValueError("Uniform minimum must be non-negative and maximum >= minimum.")
@@ -107,7 +116,7 @@ def distribution_profile(distribution: str, mean: float, std: float,
         probabilities = np.asarray(custom_probabilities, dtype=float)
         probabilities /= probabilities.sum()
     else:
-        raise ValueError("Distribution must be Normal, Uniform, or Custom.")
+        raise ValueError("Distribution must be Fixed, Normal, Uniform, or Custom.")
     return pd.DataFrame({"Value": values, "Theoretical probability": probabilities})
 
 
