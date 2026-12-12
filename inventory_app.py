@@ -406,199 +406,125 @@ with tab3:
 with tab5:
     st.subheader("Model explanation and equations")
     st.markdown(r"""
-### 1. Random input distributions
+### 1. Random inputs
 
-Let (X) represent daily demand or supplier lead time.
+Daily demand and supplier lead time are sampled independently using their selected distributions.
 
-**Normal distribution (rounded, clipped to non-negative integers, and represented by a finite PMF for the profile)**
+**Fixed:**
+
+$$
+X=c
+$$
+
+**Normal:** a Normal draw is rounded to an integer and clipped at zero:
 
 $$
 Z\sim\mathcal N(\mu,\sigma^2),\qquad
 X=\max(0,\operatorname{round}(Z))
 $$
 
-The theoretical probability of each integer outcome is:
+**Discrete Uniform:** for integer bounds $a$ and $b$:
 
 $$
-P(X=0)=P(Z<0.5)=\Phi\left(\frac{0.5-\mu}{\sigma}\right)
-$$
-$$
-P(X=k)=\Phi\left(\frac{k+0.5-\mu}{\sigma}\right)
--\Phi\left(\frac{k-0.5-\mu}{\sigma}\right),\quad k\geq1
+P(X=k)=\frac{1}{b-a+1},\qquad k=a,\ldots,b
 $$
 
-where $\Phi$ is the standard Normal cumulative distribution function. The sampler rounds and clips each Normal draw to a non-negative integer. The displayed theoretical profile evaluates integer masses from zero through $\lceil\mu+6\sigma\rceil$ and renormalizes this finite range; if $\sigma=0$, the rounded mean is used.
-
-**Discrete Uniform distribution**
-
-For integer bounds $a$ and $b$, inclusive:
+**Custom discrete:** for values $x_j$ and non-negative weights $w_j$:
 
 $$
-X\sim U_{\mathbb Z}(a,b),\qquad
-P(X=k)=\frac{1}{b-a+1},\quad k=a,\ldots,b
+p_j=\frac{w_j}{\sum_k w_k},\qquad P(X=x_j)=p_j
 $$
 
-**Custom discrete distribution**
+### 2. Inventory and demand fulfillment
 
-For entered values $x_1,\ldots,x_m$ and non-negative weights $w_i$:
-
-$$
-p_i=\frac{w_i}{\sum_{j=1}^{m}w_j},\qquad
-P(X=x_i)=p_i
-$$
-
-A value is sampled according to these normalized probabilities. Demand and lead time are both non-negative integers.
-
-### 2. Inventory state equations
-
-Let $I_t$ be on-hand stock after demand fulfillment and let $O_t$ be outstanding orders due in the future.
+Let $I_t^{avail}$ be on-hand stock after receiving orders due on day $t$, and $D_t$ be that day's demand.
 
 $$
-\text{Inventory position}_t=I_t+O_t
+F_t=\min(I_t^{avail},D_t)
 $$
 
-At the start of day $t$, due orders are received and added to on-hand stock. Demand $D_t$ is then fulfilled as much as possible:
-
 $$
-F_t=\min(I_t^{\text{available}},D_t)
-$$
-$$
-S_t=D_t-F_t
-$$
-$$
-I_t^{\text{after demand}}=I_t^{\text{available}}-F_t
+S_t=D_t-F_t,\qquad
+I_t^{after}=I_t^{avail}-F_t
 $$
 
-where $F_t$ is fulfilled demand and $S_t$ is unmet (lost) demand. Inventory batches are consumed FIFO (oldest batch first).
+$F_t$ is fulfilled demand and $S_t$ is lost (unmet) demand; shortages are not backlogged. Stock is consumed oldest-batch-first (FIFO).
 
-### 3. Periodic-review order-up-to policy
+### 3. Periodic-review ordering policy
 
-Inventory is reviewed every $N$ days. At a review:
+Inventory position is on-hand stock plus outstanding orders due in the future:
 
 $$
 IP_t=I_t+O_t
 $$
+
+On every review day (each $N$ days), the order quantity is:
+
 $$
 Q_t=\max(0,M-IP_t)
 $$
 
-where $M$ is the target inventory position and $Q_t$ is the order quantity. The order is scheduled to arrive on day:
-
-$$
-t_{\text{arrival}}=t+L_t
-$$
-
-where $L_t$ is the sampled supplier lead time. A zero-day lead time is received immediately. Orders due beyond the simulation horizon remain outside the observed on-hand stock.
+where $M$ is the target inventory position and $N$ is the review interval. An order arrives after its sampled lead time $L_t$; a zero-day lead-time order is added immediately after that day's demand and expiry calculations.
 
 ### 4. Shelf life and expiry
 
-When shelf life $H>0$, each remaining batch age increases by one day at the end of the day. Any batch reaching age $H$ expires:
+When shelf life $L_s>0$, remaining batches age by one day at the end of each day. A batch expires when its updated age reaches $L_s$:
 
 $$
-E_t=\sum_b q_{b,t}\,\mathbf 1(a_{b,t}\geq H)
+E_t=\sum_b q_{b,t}\,\mathbf 1(a_{b,t}+1\geq L_s)
 $$
 
-where $q_{b,t}$ and $a_{b,t}$ are the batch quantity and age, and $\mathbf 1(\cdot)$ is the indicator function. Setting $H=0$ disables expiry.
+Expiry is disabled when $L_s=0$.
 
-### 5. Cost equations
+### 5. Cost
 
-Daily holding and shortage costs:
-
-$$
-C_{h,t}=I_t^{\text{after demand}}\,c_h
-\qquad
-C_{s,t}=S_t\,c_s
-$$
-
-Daily expiry cost:
+Daily holding, shortage, and expiry costs are:
 
 $$
-C_{e,t}=E_t\,c_e
+C_{h,t}=I_t^{after}c_h,\qquad
+C_{s,t}=S_tc_s,\qquad
+C_{e,t}=E_tc_e
 $$
 
-Each positive order incurs ordering and delivery costs:
+Each order placed incurs ordering and delivery costs. For $n_o$ orders:
 
 $$
-C_o= n_o c_o,\qquad C_d=n_o c_d
-$$
-
-where $n_o$ is the number of orders placed, $c_o$ is ordering cost per order, and $c_d$ is delivery cost per order. Total simulated cost is:
-
-$$
-C_{\text{total}}=
-n_o(c_o+c_d)+
+C_{total}=n_o(c_o+c_d)+
 \sum_{t=1}^{T}(C_{h,t}+C_{s,t}+C_{e,t})
 $$
 
-### 6. Performance measures
+### 6. Reported performance
+
+**Unit fill-rate service level:**
 
 $$
-\text{Service level}=100\times
-\frac{\sum_{t=1}^{T}F_t}{\sum_{t=1}^{T}D_t}
+SL(\%)=100\frac{\sum_{t=1}^{T}F_t}{\sum_{t=1}^{T}D_t}
 $$
 
-If total demand is zero, the simulator reports 100%. Other reported measures:
+The model reports 100% when total demand is zero. It also reports unmet demand, stockout days, average ending inventory, and maximum inventory position:
 
 $$
-\text{Unmet demand}=\sum_{t=1}^{T}S_t
-$$
-$$
-\text{Average ending inventory}=\frac{1}{T}\sum_{t=1}^{T}I_t^{\text{end}}
-$$
-$$
-\text{Stockout days}=\sum_{t=1}^{T}\mathbf 1(S_t>0)
-$$
-$$
-\text{Maximum inventory position}=\max_t(IP_t)
+\text{Unmet demand}=\sum_t S_t
 $$
 
-### 7. Policy comparison and replication statistics
+$$
+\text{Stockout days}=\sum_t\mathbf 1(S_t>0)
+$$
 
-For each candidate pair $(M,N)$, the model is run for $R$ replications with seeds $s,s+1,\ldots,s+R-1$. For replication cost $C_r$:
+$$
+\text{Average ending inventory}=\frac{1}{T}\sum_t I_t^{recorded}
+$$
+
+### 7. Policy search and comparison
+
+The policy finder tests candidate $(M,N)$ pairs over repeated runs, then selects the lowest average-cost policy that meets the service-level target and cost budget. For replication costs $C_r$ over $R$ runs:
 
 $$
 \bar C=\frac{1}{R}\sum_{r=1}^{R}C_r
 $$
+
 $$
 s_C=\sqrt{\frac{1}{R-1}\sum_{r=1}^{R}(C_r-\bar C)^2}
 $$
-
-The policy finder ranks candidates by average total cost; the service-level target is applied when selecting an eligible policy.
-""")
-
-    st.markdown(r"""
-### 8. Implementation-specific state and timing details
-
-The inventory position used by the policy is on-hand inventory plus units in the future-delivery pipeline:
-$$IP_t=I_t+P_t,$$
-where $I_t$ is on-hand stock and $P_t$ is the sum of outstanding quantities scheduled for later days. On review days (day $t$ divisible by $N$), the order quantity is:
-$$Q_t=\max(0,M-IP_t).$$
-An order with lead time $L_t=0$ is added to stock immediately after that day's demand, holding/shortage, and expiry calculations. A positive-lead-time order is added to the pipeline only when its arrival day is within the simulated horizon; orders due after the horizon are not received during the run.
-
-Demand fulfillment and lost sales are:
-$$F_t=\min(I_t^{avail},D_t),\qquad S_t=D_t-F_t,$$
-$$I_t^{after}=I_t^{avail}-F_t.$$
-The holding-cost basis is this post-demand, pre-expiry on-hand quantity:
-$$C_{h,t}=I_t^{after}c_h.$$
-Shortage is lost rather than backlogged:
-$$C_{s,t}=S_tc_s.$$
-
-For shelf life $L_s>0$, the age of each remaining batch increases by one at the end of the day. A batch expires when its updated age is at least $L_s$:
-$$E_t=\sum_bq_{b,t}\mathbf1(a_{b,t}+1\geq L_s),\qquad C_{e,t}=E_tc_e.$$
-Expiry is disabled when $L_s=0$. Inventory is consumed oldest-batch-first (FIFO).
-
-The daily row's ending on-hand and inventory-position values are recorded after any review-day zero-lead-time receipt. Average ending inventory is the arithmetic mean of these recorded daily on-hand balances:
-$$\bar I_{end}=\frac1T\sum_{t=1}^TI_t^{recorded}.$$
-The maximum inventory position is the maximum recorded on-hand-plus-pipeline value. Service level is a **unit fill rate**, not the fraction of days without stockout:
-$$SL(\%)=100\frac{\sum_tF_t}{\sum_tD_t},$$
-and is defined as 100% when total demand is zero. Stockout days count days with $S_t>0$.
-""")
-
-    st.subheader("Suggested experiments")
-    st.markdown("""
-1. Compare Normal, Uniform, and custom demand distributions.
-2. Increase demand or lead-time variability and observe service level and cost.
-3. Change target level M and review interval N.
-4. Compare expiry disabled versus a short shelf life.
 """)
     st.info("A fixed seed reproduces a run. Policy comparison uses repeated runs with consecutive seeds.")
