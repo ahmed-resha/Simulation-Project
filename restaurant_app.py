@@ -13,8 +13,8 @@ st.title("SmartRestaurant")
 st.caption("Discrete-event full-service restaurant simulator")
 st.markdown("Model customer groups, table assignment, waiter service, kitchen preparation, dining, and table turnover. Experiment with staffing and seating capacity to identify service bottlenecks.")
 
-def distribution_controls(label, prefix, defaults, allow_exponential=False, allow_fixed=False):
-    choices = (["Fixed"] if allow_fixed else []) + ["Normal", "Uniform", "Custom"] + (["Exponential"] if allow_exponential else [])
+def distribution_controls(label, prefix, defaults):
+    choices = ["Fixed", "Normal", "Uniform", "Custom"]
     kind = st.selectbox(label + " distribution", choices, index=choices.index(defaults[0]), key=prefix+"_dist")
     mean, std, low, high, values, probs = defaults[1:]
     if kind == "Fixed":
@@ -25,8 +25,6 @@ def distribution_controls(label, prefix, defaults, allow_exponential=False, allo
     elif kind == "Uniform":
         low = st.number_input(label+" minimum (min)", 0.1, 300.0, float(low), 0.5, key=prefix+"_min")
         high = st.number_input(label+" maximum (min)", float(low), 600.0, max(float(low),float(high)), 0.5, key=prefix+"_max")
-    elif kind == "Exponential":
-        mean = st.number_input(label+" mean (min)", 0.1, 300.0, float(mean), 0.5, key=prefix+"_mean")
     else:
         v = st.text_input(label+" custom values (min)", ", ".join(map(str,values)), key=prefix+"_values")
         p = st.text_input(label+" custom probabilities", ", ".join(map(str,probs)), key=prefix+"_probs")
@@ -49,7 +47,7 @@ with st.sidebar:
     waiters = st.number_input("Number of waiters", 1, 50, 3)
     chefs = st.number_input("Number of chefs", 1, 50, 3)
     st.header("Customer arrivals")
-    arrival_mean = st.number_input("Mean time between group arrivals (min)", 0.1, 120.0, 5.0, 0.5)
+    arrivals = distribution_controls("Time between group arrivals", "restaurant_arrival", ("Normal",5.0,1.5,2.0,8.0,(2,4,6,8),(0.1,0.4,0.4,0.1)))
     party_values_text = st.text_input("Possible group sizes", "1, 2, 3, 4, 5, 6")
     party_probs_text = st.text_input("Group-size probabilities", "0.1, 0.15, 0.25, 0.25, 0.15, 0.1")
     try:
@@ -58,7 +56,7 @@ with st.sidebar:
     except ValueError:
         st.error("Group sizes must be integers and probabilities numeric.")
         st.stop()
-    st.caption("Arrivals follow an Exponential inter-arrival model (Poisson process). Groups are seated at the smallest available table that fits.")
+    st.caption("Group inter-arrival times use the selected probability distribution. Groups are seated at the smallest available table that fits.")
     st.header("Service-time distributions")
     order = distribution_controls("Order taking", "restaurant_order", ("Normal",3.0,0.7,1.0,5.0,(2,3,4,5),(0.2,0.4,0.3,0.1)))
     cook = distribution_controls("Food preparation", "restaurant_cook", ("Normal",12.0,3.0,6.0,18.0,(8,10,12,16),(0.15,0.3,0.4,0.15)))
@@ -67,7 +65,10 @@ with st.sidebar:
     cleaning = distribution_controls("Table cleaning", "restaurant_clean", ("Fixed",4.0,0.0,2.0,6.0,(3,4,5),(0.25,0.5,0.25)), allow_fixed=True)
 
 def make_config(**overrides):
-    args = dict(horizon=float(horizon), seed=int(seed), arrival_mean=float(arrival_mean),
+    kind, mean, std, low, high, values, probs = arrivals
+    args = dict(horizon=float(horizon), seed=int(seed), arrival_distribution=kind,
+        arrival_mean=mean, arrival_std=std, arrival_min=low, arrival_max=high,
+        arrival_custom_values=values, arrival_custom_probabilities=probs,
         group_values=party_values, group_probabilities=party_probs,
         tables_2=int(small_tables), tables_4=int(medium_tables), tables_6=int(large_tables),
         waiters=int(waiters), chefs=int(chefs))
@@ -128,7 +129,7 @@ with tab1:
 with tab2:
     st.subheader("Input distribution validation")
     st.caption("The charts display the theoretical input profiles used by the simulation.")
-    profiles=[("Order taking",order),("Food preparation",cook),("Food serving",serve),("Dining",dining),("Table cleaning",cleaning)]
+    profiles=[("Group inter-arrival",arrivals),( "Order taking",order),("Food preparation",cook),("Food serving",serve),("Dining",dining),("Table cleaning",cleaning)]
     for label,spec in profiles:
         kind,mean,std,low,high,values,probs=spec
         profile=distribution_profile(kind,mean,std,low,high,values,probs)
@@ -188,7 +189,7 @@ A seated group joins the waiter queue for order taking. The order is transferred
 After food is served, the group occupies its table for a sampled dining duration. When dining ends, table cleaning takes place and the table becomes available only after cleaning is complete.
 
 ### 4. Random input models
-Order taking, cooking, serving, dining, and cleaning times can use Fixed, Normal (positive-truncated), Uniform, or Custom discrete distributions. Custom probabilities are normalized before sampling. Arrival intervals use an Exponential distribution.
+Group inter-arrival times and order taking, cooking, serving, dining, and cleaning times can use Fixed, Normal (positive-truncated), Uniform, or Custom discrete distributions. Custom probabilities are normalized before sampling.
 
 ### 5. Performance measures
 The model reports table, waiter, and chef utilization; time-weighted queue lengths; average table and waiter waiting times; throughput; completed groups; groups not seated by the end of the shift; and total time in the restaurant.
