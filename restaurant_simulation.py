@@ -166,6 +166,7 @@ def simulate_restaurant(cfg: RestaurantConfig):
 
     def update_areas(now):
         nonlocal queue_last
+        now = min(float(now), cfg.horizon)
         elapsed = max(0.0, now - queue_last)
         queue_area["Table queue"] += len(table_queue) * elapsed
         queue_area["Waiter queue"] += len(waiter_queue) * elapsed
