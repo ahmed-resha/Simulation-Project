@@ -691,27 +691,75 @@ The comparison reports the replication mean and sample standard deviation for ar
     st.markdown(r"""
 ### 9. Implementation-specific formula clarifications
 
-The event engine checks quality **only after the final Inspection station**. The defect probability is sampled from that station's configured distribution and then a Bernoulli trial is performed:
-$$p_d\sim F_d,\qquad Z\sim\operatorname{Bernoulli}(p_d),$$
-where $Z=1$ means scrap and $Z=0$ means a good completion. Earlier stations do not perform defect checks.
+**Quality inspection**
 
-For station $i$ with $m_i$ parallel machines, aggregate utilization is:
-$$U_i(\%)=100\frac{B_i}{m_iH},$$
-where $B_i$ is the sum of busy minutes across all machines and $H$ is the shift horizon in minutes. Thus utilization is normalized by the total available machine-minutes, not by one machine.
+The event engine checks quality only after the final Inspection station. The defect probability is sampled from its configured distribution, followed by a Bernoulli trial:
 
-Aggregate station downtime is capped at available machine time:
-$$D_i=\min(m_iH,\sum_{r=1}^{m_i}D_{ir}).$$
-The cost model uses the accumulated repair minutes before this display cap:
-$$C_i^M=m_ic_i^M,\quad C_i^W=\frac{B_i}{60}c_i^W,\quad
-C_i^R=\frac{\sum_rD_{ir}}{60}c_i^R.$$
+$$
+p_d \sim F_d
+$$
 
-A machine failure interrupts its current operation. The elapsed portion is counted as busy time, the product returns to the **front** of that station's FIFO queue, and the full operation is sampled and restarted after repair. A failure event is ignored if its operation identifier no longer matches the machine's active operation.
+$$
+Z \sim \operatorname{Bernoulli}(p_d)
+$$
 
-The queue-area calculation is event-based. If $Q_{ik}$ is the queue length after event $k$ at time $t_k$, then:
-$$\bar Q_i=\frac{1}{H}\sum_k Q_{ik}(t_{k+1}-t_k),$$
-with the final interval ending at $H$. The queue excludes products currently in service. The bottleneck label is the station with the largest $\bar Q_i$.
+$Z=1$ means the product is scrapped; $Z=0$ means it is completed successfully. Earlier stations do not perform defect checks.
 
-The system completion rate uses good completed products divided by arrivals during the horizon; throughput uses the same good completions divided by horizon hours. WIP is the number of products still present in the product-state dictionary when the horizon is reached. Arrivals and event processing stop at the horizon; unfinished work remains WIP.
-""")
+**Machine utilization and downtime**
+
+For station $i$, $m_i$ is its number of parallel machines, $B_i$ is total busy minutes across those machines, and $H$ is the simulation horizon in minutes.
+
+$$
+U_i(\%) = 100 \times \frac{B_i}{m_i H}
+$$
+
+Reported downtime is capped at available machine time:
+
+$$
+D_i = \min\left(m_i H, \sum_{r=1}^{m_i} D_{ir}\right)
+$$
+
+**Station costs**
+
+Let $c_i^M$ be purchase cost per machine, $c_i^W$ working cost per hour, and $c_i^R$ repair cost per hour.
+
+$$
+C_i^M = m_i c_i^M
+$$
+
+$$
+C_i^W = \frac{B_i}{60} c_i^W
+$$
+
+$$
+C_i^R = \frac{\sum_{r=1}^{m_i}D_{ir}}{60} c_i^R
+$$
+
+Total station cost is the sum of these three components.
+
+**Machine failures and interrupted operations**
+
+A failure interrupts the current operation. The elapsed portion is counted as busy time. The product returns to the front of that station's FIFO queue, and the full operation is sampled and restarted after repair. A failure event is ignored if its operation identifier no longer matches the machine's active operation.
+
+**Average queue length and bottleneck**
+
+Let $Q_{ik}$ be the number of products waiting in station $i$'s queue after event $k$, at time $t_k$.
+
+$$
+\bar Q_i = \frac{1}{H}\sum_k Q_{ik}(t_{k+1}-t_k)
+$$
+
+The final interval ends at horizon $H$. Products currently being processed are not included in the queue. The bottleneck is the station with the largest average queue length.
+
+**Completion, throughput, and WIP**
+
+Completion rate is good products completed divided by products arriving during the horizon. Throughput is good products completed divided by horizon hours:
+
+$$
+TH = \frac{N_{completed}}{H/60}
+$$
+
+WIP (work in process) is the number of products still present when the horizon is reached. Arrivals and event processing stop at the horizon; unfinished products remain in WIP.
+    """)
 
     st.info("Use a fixed seed to reproduce a run. Configuration comparison uses repeated runs with matched replication seeds.")
