@@ -322,10 +322,10 @@ with tab4:
                 float(available_hourly_budget), replications=int(opt_reps),
                 machine_ranges=tuple(machine_ranges), progress_callback=update_factory_progress)
             progress.progress(1.0, text="Machine-allocation search complete.")
-                st.session_state["factory_machine_optimizer_results"] = opt_results
-                st.session_state["factory_machine_optimizer_recommendation"] = recommendation
-            except ValueError as exc:
-                st.error(str(exc))
+            st.session_state["factory_machine_optimizer_results"] = opt_results
+            st.session_state["factory_machine_optimizer_recommendation"] = recommendation
+        except ValueError as exc:
+            st.error(str(exc))
 
     if "factory_machine_optimizer_results" in st.session_state:
         opt_results = st.session_state["factory_machine_optimizer_results"]
