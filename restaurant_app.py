@@ -262,6 +262,8 @@ with tab4:
     fixed_inputs = [
         ("Operating period (hours)", cfg.horizon / 60),
         ("Random seed", cfg.seed),
+        ("Cost per waiter / shift", waiter_cost),
+        ("Cost per chef / shift", chef_cost),
         ("Group inter-arrival distribution", cfg.arrival_distribution),
         ("Group inter-arrival mean / fixed value (min)", cfg.arrival_mean),
         ("Group inter-arrival standard deviation (min)", cfg.arrival_std),
