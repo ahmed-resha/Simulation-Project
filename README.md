@@ -16,11 +16,11 @@ streamlit run manufacturing_app.py
 
 ### Features
 - Event-driven product arrivals and FIFO queues at each station.
-- Configurable Normal, Uniform, or custom discrete probability distributions for inter-arrival times and each station's processing durations.
+- Configurable Fixed, Normal, Uniform, or custom discrete probability distributions for inter-arrival times and each station's processing durations.
 - Custom distributions accept comma-separated values and matching probabilities; probabilities are normalized automatically.
-- Each station has its own processing mean, distribution type, and parameters (Normal mean and standard deviation, Uniform bounds, or Custom values and probabilities). Normal samples at or below zero are rejected.
+- Each station has its own processing mean, distribution type, and parameters (Fixed value, Normal mean and standard deviation, Uniform bounds, or Custom values and probabilities). Normal samples at or below zero are rejected.
 - Distribution profile charts and probability tables for both random inputs.
-- Independent per-station MTBF and repair-duration distributions: positive-truncated Normal, Uniform, or custom discrete values with configurable parameters (Exponential is not available).
+- Independent per-station MTBF and repair-duration distributions: Fixed, positive-truncated Normal, Uniform, or custom discrete values with configurable parameters (Exponential is not available).
 - Independent per-station quality models: Fixed, bounded Normal, Uniform, or custom discrete defect-probability distributions (0–100%), with defect checks performed only at final inspection.
 - Machine utilization, downtime, failures, average queue lengths, throughput, flow time, WIP, and bottleneck estimates.
 - Per-stage machine purchase cost, working cost per busy machine-hour, and repair cost per downtime-hour, with station-level and total cost breakdowns.
@@ -33,8 +33,8 @@ streamlit run manufacturing_app.py
 
 ### Model assumptions
 - A configurable number of parallel machines at each station (1–50) sharing an unlimited FIFO input buffer.
-- Inter-arrival intervals are sampled from the selected distribution (Normal, Uniform, or custom discrete PMF).
-- Processing durations are sampled from the selected distribution (Normal, Uniform, or custom discrete PMF).
+- Inter-arrival intervals are sampled from the selected distribution (Fixed, Normal, Uniform, or custom discrete PMF).
+- Processing durations are sampled from the selected distribution (Fixed, Normal, Uniform, or custom discrete PMF).
 - Custom values must be positive; custom probabilities must be non-negative and have a positive sum. The simulator normalizes them before sampling.
 - MTBF and repair durations use the distribution selected independently for each station; Normal durations are sampled conditionally on being positive.
 - Machine purchase cost is counted once per machine as capital expenditure. Working cost is charged per busy machine-hour, and repair cost per downtime-hour; all three are reported per station and summed for the run.
@@ -60,7 +60,7 @@ python -m unittest discover -s tests -v
 
 ## 2. SmartStock — Inventory Management Simulator
 
-The inventory simulation is available in `stock_app.py`, with its model in `stock_simulation.py`. Its navigation follows the same four-section structure as SmartFactory: **Simulation & results**, **Input distributions**, **Configuration comparison**, and **Model explanation**. The optimal M/N finder is included within Simulation & results.
+The inventory simulation is available in `inventory_app.py`, with its model in `inventory_simulation.py`. Its navigation follows the same four-section structure as SmartFactory: **Simulation & results**, **Input distributions**, **Configuration comparison**, and **Model explanation**. The optimal M/N finder is included within Simulation & results.
 
 ### Run SmartStock
 ```bash
@@ -70,8 +70,8 @@ streamlit run stock_app.py
 
 ### Features
 - Interactive stochastic inventory simulation.
-- Normal, Uniform, or custom discrete probability distributions for daily customer demand.
-- Normal, Uniform, or custom discrete probability distributions for supplier lead time.
+- Fixed, Normal, Uniform, or custom discrete probability distributions for daily customer demand.
+- Fixed, Normal, Uniform, or custom discrete probability distributions for supplier lead time.
 - Custom distributions accept comma-separated non-negative integer values and matching probabilities; probabilities are normalized automatically.
 - Distribution plots comparing observed simulation frequencies with theoretical probability masses.
 - Periodic-review order-up-to policy with target level M and review interval N.
