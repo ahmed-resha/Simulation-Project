@@ -233,7 +233,6 @@ with tab1:
 
 with tab4:
     st.subheader("Optimal machine allocation")
-    st.subheader("Optimal machine allocation")
     st.write("Searches allocations that fit both the machine-purchase budget and hourly manufacturing budget (working + repair costs), while meeting target throughput.")
     opt1, opt2, opt3 = st.columns(3)
     with opt1:
