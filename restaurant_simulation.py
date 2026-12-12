@@ -297,7 +297,12 @@ def simulate_restaurant(cfg: RestaurantConfig):
                 table_id = customers[customer_id]["Table"]
                 table = next(t for t in tables if t["id"] == table_id)
                 table["busy"] = False
-                table["busy_time"] += min(now, cfg.horizon) - min(table["busy_since"], cfg.horizon)
+                # A table may already have had its busy interval closed in an edge case;
+                # only add utilization when a valid start timestamp is present.
+                if table["busy_since"] is not None:
+                    busy_start = min(float(table["busy_since"]), cfg.horizon)
+                    busy_end = min(float(now), cfg.horizon)
+                    table["busy_time"] += max(0.0, busy_end - busy_start)
                 table["busy_since"] = None
                 customers[customer_id]["Departure"] = now
                 totals["completed"] += 1
