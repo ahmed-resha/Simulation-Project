@@ -79,7 +79,7 @@ with st.sidebar:
     st.header("Simulation settings")
     seed = st.number_input("Random seed", 0, 999999, 42, key="factory_seed")
     st.header("Simulation horizon")
-    horizon = st.slider("Shift duration (minutes)", 60, 1440, 480, 30)
+    horizon_hours = st.slider("Shift duration (hours)", 1, 24, 8, 1)
 
     st.header("Arrival-time distribution")
     arrival_distribution = st.selectbox("Distribution for time between product arrivals", ["Fixed", "Normal", "Uniform", "Custom"], key="arrival_dist")
@@ -163,7 +163,7 @@ with st.sidebar:
             reliability_records.append(reliability_quality_editor(station, "main", FactoryConfig(), i))
 
 cfg = FactoryConfig(
-    horizon=float(horizon), arrival_distribution=arrival_distribution,
+    horizon=float(horizon_hours * 60), arrival_distribution=arrival_distribution,
     arrival_mean=float(arrival_mean), arrival_std=float(arrival_std),
     arrival_min=float(arrival_min), arrival_max=float(arrival_max),
     arrival_custom_values=arrival_custom_values, arrival_custom_probabilities=arrival_custom_probabilities,
@@ -237,7 +237,7 @@ with tab4:
 
     st.markdown("**Fixed inputs used in the search**")
     fixed_inputs = {
-        "Shift duration": f"{cfg.horizon:g} minutes",
+        "Shift duration": f"{cfg.horizon / 60:g} hours",
         "Arrival distribution": cfg.arrival_distribution,
         "Processing distributions": ", ".join(cfg.station_distributions),
         "MTBF distributions": ", ".join(cfg.station_mtbf_distributions),
@@ -353,7 +353,7 @@ with tab3:
             left, right = st.columns(2)
             with left:
                 st.markdown("**System and arrivals**")
-                p_horizon = st.number_input("Shift duration (minutes)", 30.0, 10000.0, float(defaults.horizon), 30.0, key=f"{prefix}_horizon")
+                p_horizon_hours = st.number_input("Shift duration (hours)", 0.5, 166.67, float(defaults.horizon) / 60.0, 0.5, key=f"{prefix}_horizon")
                 arrival_options = ["Fixed", "Normal", "Uniform", "Custom"]
                 p_arrival_dist = st.selectbox("Inter-arrival distribution", arrival_options, index=arrival_options.index(defaults.arrival_distribution), key=f"{prefix}_arrival_dist")
                 p_arrival_values, p_arrival_probs = defaults.arrival_custom_values, defaults.arrival_custom_probabilities
