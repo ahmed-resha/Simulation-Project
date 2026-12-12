@@ -353,6 +353,7 @@ with tab3:
     policy_b_defaults = Config(**{**cfg.__dict__, "target_level": int(cfg.target_level * 1.2), "review_interval": min(60, cfg.review_interval + 1)})
     policy_b = policy_editor("Policy B", "B", policy_b_defaults)
     reps_compare = st.number_input("Replications for each policy", 5, None, 30, 5, key="policy_reps")
+    st.caption(f"Total simulations: 2 policies × {int(reps_compare)} replications = {2 * int(reps_compare):,} simulation runs.")
 
     if st.button("Compare policies", type="primary", key="run_policy_comparison"):
         summaries = {"Policy A": [], "Policy B": []}
