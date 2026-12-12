@@ -62,7 +62,7 @@ with st.sidebar:
     cook = distribution_controls("Food preparation", "restaurant_cook", ("Normal",12.0,3.0,6.0,18.0,(8,10,12,16),(0.15,0.3,0.4,0.15)))
     serve = distribution_controls("Food serving", "restaurant_serve", ("Normal",2.0,0.5,1.0,4.0,(1,2,3),(0.2,0.6,0.2)))
     dining = distribution_controls("Dining", "restaurant_dining", ("Normal",35.0,8.0,20.0,55.0,(25,35,45,55),(0.15,0.4,0.3,0.15)))
-    cleaning = distribution_controls("Table cleaning", "restaurant_clean", ("Fixed",4.0,0.0,2.0,6.0,(3,4,5),(0.25,0.5,0.25)), allow_fixed=True)
+    cleaning = distribution_controls("Table cleaning", "restaurant_clean", ("Fixed",4.0,0.0,2.0,6.0,(3,4,5),(0.25,0.5,0.25)))
 
 def make_config(**overrides):
     kind, mean, std, low, high, values, probs = arrivals
