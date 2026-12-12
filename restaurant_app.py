@@ -227,12 +227,14 @@ with tab4:
         dmin = st.number_input("Minimum delivery workers", 1, None, 1, key="opt_dmin")
         dmax = st.number_input("Maximum delivery workers", int(dmin), None, 5, key="opt_dmax")
         dstep = st.number_input("Delivery-worker search step", 1, None, 1, key="opt_dstep")
-    r1, r2, r3 = st.columns(3)
+    r1, r2, r3, r4 = st.columns(4)
     with r1:
         max_wait = st.number_input("Maximum average table wait (min)", 0.0, None, 10.0, 1.0)
     with r2:
-        min_rate = st.number_input("Minimum throughput (customers/hour)", 0.0, None, 5.0, 1.0)
+        max_delivery_wait = st.number_input("Maximum average delivery wait (min)", 0.0, None, 10.0, 1.0)
     with r3:
+        min_rate = st.number_input("Minimum throughput (customers/hour)", 0.0, None, 5.0, 1.0)
+    with r4:
         reps_opt = st.number_input("Replications", 1, None, 5, 1, key="restaurant_opt_reps")
     max_staff_cost_per_hour = st.number_input("Maximum staff cost per hour", 0.0, None,
         float(total_staff_cost_per_hour), 10.0, key="restaurant_opt_max_staff_cost")
@@ -249,6 +251,7 @@ with tab4:
                 range(int(cmin),int(cmax)+1,int(cstep)), int(reps_opt),
                 waiter_cost, chef_cost, delivery_cost, max_wait, min_rate,
                 progress_callback=update_progress,
+                max_average_delivery_wait=max_delivery_wait,
                 max_staff_cost_per_hour=float(max_staff_cost_per_hour),
                 delivery_staff_counts=range(int(dmin),int(dmax)+1,int(dstep)))
             st.session_state["restaurant_optimal"] = result
@@ -264,7 +267,7 @@ with tab4:
             st.warning("No candidate meets both service targets. The closest candidates are shown below.")
         st.dataframe(result, use_container_width=True, hide_index=True)
         st.plotly_chart(px.imshow(result.pivot_table(index="Tables", columns="Waiters", values="Mean throughput (customers/hour)", aggfunc="mean"), labels={"color":"Customers/hour"}, title="Throughput by tables and waiters", aspect="auto"), use_container_width=True)
-        st.caption("Mean delivery waiting time is the average time a prepared delivery order waits in the delivery queue before a delivery worker starts the trip. It is reported for each candidate but is not currently a feasibility constraint.")
+        st.caption("Mean delivery waiting time is the average time a prepared delivery order waits in the delivery queue before a delivery worker starts the trip. A candidate is feasible only when its mean table wait and mean delivery wait are within their maximum limits, throughput meets its minimum target, and staff cost stays within budget.")
         st.download_button("Download optimization results (CSV)", result.to_csv(index=False).encode(), "restaurant_optimal_policy.csv", "text/csv")
 
 with tab5:
