@@ -430,13 +430,14 @@ def find_optimal_machine_counts(
     seed = base.seed
     hours = base.horizon / 60.0
     total_allocations = int(np.prod([len(r) for r in search_ranges]))
-    completed_allocations = 0
+    total_runs = total_allocations * replications
+    completed_runs = 0
     for allocation in product(*search_ranges):
         purchase_cost = float(sum(n * cost for n, cost in zip(allocation, base.station_machine_purchase_costs)))
         if purchase_cost > available_budget:
-            completed_allocations += 1
+            completed_runs += replications
             if progress_callback:
-                progress_callback(completed_allocations, total_allocations)
+                progress_callback(completed_runs, total_runs)
             continue
         outcomes = []
         for rep in range(replications):
@@ -444,6 +445,9 @@ def find_optimal_machine_counts(
                                        "seed": seed + rep})
             _, _, result = simulate_factory(run_cfg)
             outcomes.append(result)
+            completed_runs += 1
+            if progress_callback:
+                progress_callback(completed_runs, total_runs)
         throughput = np.asarray([x["Throughput (products/hour)"] for x in outcomes], dtype=float)
         mean = float(throughput.mean())
         sd = float(throughput.std(ddof=1)) if replications > 1 else 0.0
@@ -461,9 +465,6 @@ def find_optimal_machine_counts(
                            "Purchase budget met": purchase_cost <= available_budget,
                            "Hourly budget met": hourly_operating_cost <= available_hourly_budget,
                            "All constraints met": mean >= target_throughput and hourly_operating_cost <= available_hourly_budget})
-        completed_allocations += 1
-        if progress_callback:
-            progress_callback(completed_allocations, total_allocations)
     results = pd.DataFrame(candidates)
     if results.empty:
         return results, None
