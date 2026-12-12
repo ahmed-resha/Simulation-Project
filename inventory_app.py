@@ -12,27 +12,27 @@ st.markdown("Explore how probability distributions for customer demand and suppl
 
 with st.sidebar:
     st.header("Simulation settings")
-    seed = st.number_input("Random seed", 0, 999999, 42, key="stock_seed")
+    seed = st.number_input("Random seed", 0, None, 42, key="stock_seed")
     days = st.slider("Simulation horizon (days)", 30, 365, 180, 15)
-    initial_stock = st.number_input("Initial inventory (units)", 0, 10000, 100, 10)
-    target = st.number_input("Target inventory level M", 1, 20000, 120, 5)
+    initial_stock = st.number_input("Initial inventory (units)", 0, None, 100, 10)
+    target = st.number_input("Target inventory level M", 1, None, 120, 5)
     review = st.slider("Review interval N (days)", 1, 30, 7)
 
     st.header("Customer demand distribution")
     demand_dist = st.selectbox("Demand distribution", ["Normal", "Fixed", "Uniform", "Custom"])
     demand_custom_values, demand_custom_probabilities = (5, 10, 15, 20), (0.1, 0.4, 0.4, 0.1)
     if demand_dist == "Fixed":
-        demand_mean = st.number_input("Fixed daily demand (units)", 0, 1000, 10, 1)
+        demand_mean = st.number_input("Fixed daily demand (units)", 0, None, 10, 1)
         demand_std, demand_min, demand_max = 0.0, 2, 18
         st.caption("Demand is exactly this whole-number quantity every day.")
     elif demand_dist == "Normal":
-        demand_mean = st.number_input("Demand mean (units/day)", 0.0, 1000.0, 10.0, 0.5)
-        demand_std = st.number_input("Demand standard deviation", 0.0, 500.0, 3.0, 0.5)
+        demand_mean = st.number_input("Demand mean (units/day)", 0.0, None, 10.0, 0.5)
+        demand_std = st.number_input("Demand standard deviation", 0.0, None, 3.0, 0.5)
         demand_min, demand_max = 2, 18
         st.caption("Normal samples are rounded to whole units and negative values are clipped to zero.")
     elif demand_dist == "Uniform":
-        demand_min = st.number_input("Minimum daily demand (units)", 0, 10000, 2)
-        demand_max = st.number_input("Maximum daily demand (units)", int(demand_min), 10000, 18)
+        demand_min = st.number_input("Minimum daily demand (units)", 0, None, 2)
+        demand_max = st.number_input("Maximum daily demand (units)", int(demand_min), None, 18)
         demand_mean, demand_std = 10.0, 3.0
         demand_custom_values, demand_custom_probabilities = (5, 10, 15, 20), (0.1, 0.4, 0.4, 0.1)
         st.caption("Uniform demand is a discrete integer sample, inclusive of both limits.")
@@ -52,17 +52,17 @@ with st.sidebar:
     lead_dist = st.selectbox("Lead-time distribution", ["Normal", "Fixed", "Uniform", "Custom"])
     lead_custom_values, lead_custom_probabilities = (1, 2, 3, 4, 5), (0.1, 0.2, 0.4, 0.2, 0.1)
     if lead_dist == "Fixed":
-        lead_mean = st.number_input("Fixed lead time (days)", 0, 365, 3, 1)
+        lead_mean = st.number_input("Fixed lead time (days)", 0, None, 3, 1)
         lead_std, lead_min, lead_max = 0.0, 1, 5
         st.caption("Every supplier delivery takes exactly this whole-number number of days.")
     elif lead_dist == "Normal":
-        lead_mean = st.number_input("Lead-time mean (days)", 0.0, 365.0, 3.0, 0.5)
-        lead_std = st.number_input("Lead-time standard deviation (days)", 0.0, 100.0, 1.0, 0.5)
+        lead_mean = st.number_input("Lead-time mean (days)", 0.0, None, 3.0, 0.5)
+        lead_std = st.number_input("Lead-time standard deviation (days)", 0.0, None, 1.0, 0.5)
         lead_min, lead_max = 1, 5
         st.caption("Normal lead times are rounded to whole days and negative values are clipped to zero.")
     elif lead_dist == "Uniform":
-        lead_min = st.number_input("Minimum lead time (days)", 0, 365, 1)
-        lead_max = st.number_input("Maximum lead time (days)", int(lead_min), 365, 5)
+        lead_min = st.number_input("Minimum lead time (days)", 0, None, 1)
+        lead_max = st.number_input("Maximum lead time (days)", int(lead_min), None, 5)
         lead_mean, lead_std = 3.0, 1.0
         lead_custom_values, lead_custom_probabilities = (1, 2, 3, 4, 5), (0.1, 0.2, 0.4, 0.2, 0.1)
         st.caption("Uniform lead time is a discrete integer sample, inclusive of both limits.")
@@ -79,12 +79,12 @@ with st.sidebar:
         st.caption("Enter matching non-negative integer days and probabilities. Probabilities are normalized automatically.")
 
     st.header("Cost and shelf-life parameters")
-    c_order = st.number_input("Ordering cost per order", 0.0, 100000.0, 40.0, 5.0)
-    c_delivery = st.number_input("Delivery cost per order", 0.0, 100000.0, 15.0, 5.0)
-    c_hold = st.number_input("Holding cost / unit / day", 0.0, 1000.0, 0.15, 0.05, format="%.2f")
-    c_short = st.number_input("Shortage cost / unit", 0.0, 10000.0, 8.0, 1.0)
-    c_expiry = st.number_input("Expiry cost / unit", 0.0, 10000.0, 2.0, 0.5)
-    shelf = st.number_input("Shelf life (days; 0 disables expiry)", 0, 365, 60, 5)
+    c_order = st.number_input("Ordering cost per order", 0.0, None, 40.0, 5.0)
+    c_delivery = st.number_input("Delivery cost per order", 0.0, None, 15.0, 5.0)
+    c_hold = st.number_input("Holding cost / unit / day", 0.0, None, 0.15, 0.05, format="%.2f")
+    c_short = st.number_input("Shortage cost / unit", 0.0, None, 8.0, 1.0)
+    c_expiry = st.number_input("Expiry cost / unit", 0.0, None, 2.0, 0.5)
+    shelf = st.number_input("Shelf life (days; 0 disables expiry)", 0, None, 60, 5)
 
 cfg = Config(
     days=int(days), initial_stock=int(initial_stock), target_level=int(target),
@@ -172,13 +172,13 @@ with tab4:
 
     col1, col2, col3 = st.columns(3)
     with col1:
-        m_min = st.number_input("Minimum M", 0, 10000, max(0, int(target * 0.5)), 5, key="opt_m_min")
-        m_max = st.number_input("Maximum M", int(m_min), 20000, max(int(m_min) + 20, int(target * 2)), 5, key="opt_m_max")
-        m_step = st.number_input("M step", 1, 1000, 10, 1, key="opt_m_step")
+        m_min = st.number_input("Minimum M", 0, None, max(0, int(target * 0.5)), 5, key="opt_m_min")
+        m_max = st.number_input("Maximum M", int(m_min), None, max(int(m_min) + 20, int(target * 2)), 5, key="opt_m_max")
+        m_step = st.number_input("M step", 1, None, 10, 1, key="opt_m_step")
     with col2:
-        n_min = st.number_input("Minimum N (days)", 1, 60, 1, key="opt_n_min")
-        n_max = st.number_input("Maximum N (days)", int(n_min), 60, min(14, max(int(n_min), 14)), key="opt_n_max")
-        n_step = st.number_input("N step", 1, 30, 1, key="opt_n_step")
+        n_min = st.number_input("Minimum N (days)", 1, None, 1, key="opt_n_min")
+        n_max = st.number_input("Maximum N (days)", int(n_min), None, min(14, max(int(n_min), 14)), key="opt_n_max")
+        n_step = st.number_input("N step", 1, None, 1, key="opt_n_step")
     with col3:
         reps = st.slider("Replications per candidate", 5, 100, 20, 5, key="opt_reps")
         min_service = st.slider("Minimum service level (%)", 50, 100, 95, 1, key="opt_service")
@@ -188,8 +188,7 @@ with tab4:
             value=round(float(summary["Total cost"]) * 1.25, 2),
             step=100.0,
             help="Only policies whose average total cost across replications is within this budget can be recommended.",
-            key="opt_budget",
-        )
+            key="opt_budget", None)
 
     candidate_count = len(range(int(m_min), int(m_max) + 1, int(m_step))) * len(range(int(n_min), int(n_max) + 1, int(n_step)))
     st.caption(f"Search size: {candidate_count:,} M/N policies × {int(reps)} replications = {candidate_count * int(reps):,} simulation runs.")
@@ -263,23 +262,23 @@ with tab3:
         with st.expander(label, expanded=(prefix == "A")):
             left, right = st.columns(2)
             with left:
-                p_initial = st.number_input("Initial inventory", 0, 10000, int(defaults.initial_stock), key=f"{prefix}_initial")
-                p_m = st.number_input("Target inventory M", 0, 20000, int(defaults.target_level), key=f"{prefix}_m")
-                p_n = st.number_input("Review interval N (days)", 1, 60, int(defaults.review_interval), key=f"{prefix}_n")
+                p_initial = st.number_input("Initial inventory", 0, None, int(defaults.initial_stock), key=f"{prefix}_initial")
+                p_m = st.number_input("Target inventory M", 0, None, int(defaults.target_level), key=f"{prefix}_m")
+                p_n = st.number_input("Review interval N (days)", 1, None, int(defaults.review_interval), key=f"{prefix}_n")
                 demand_options = ["Fixed", "Normal", "Uniform", "Custom"]
                 p_demand_dist = st.selectbox("Demand distribution", demand_options, index=demand_options.index(defaults.demand_distribution), key=f"{prefix}_demand_dist")
                 p_demand_values, p_demand_probs = defaults.demand_custom_values, defaults.demand_custom_probabilities
                 if p_demand_dist == "Fixed":
-                    p_demand_mean = st.number_input("Fixed daily demand", 0, 1000, int(round(defaults.demand_mean)), 1, key=f"{prefix}_demand_fixed")
+                    p_demand_mean = st.number_input("Fixed daily demand", 0, None, int(round(defaults.demand_mean)), 1, key=f"{prefix}_demand_fixed")
                     p_demand_std = defaults.demand_std
                     p_demand_min, p_demand_max = defaults.demand_min, defaults.demand_max
                 elif p_demand_dist == "Normal":
-                    p_demand_mean = st.number_input("Demand mean", 0.0, 1000.0, float(defaults.demand_mean), 0.5, key=f"{prefix}_demand_mean")
-                    p_demand_std = st.number_input("Demand standard deviation", 0.0, 500.0, float(defaults.demand_std), 0.5, key=f"{prefix}_demand_std")
+                    p_demand_mean = st.number_input("Demand mean", 0.0, None, float(defaults.demand_mean), 0.5, key=f"{prefix}_demand_mean")
+                    p_demand_std = st.number_input("Demand standard deviation", 0.0, None, float(defaults.demand_std), 0.5, key=f"{prefix}_demand_std")
                     p_demand_min, p_demand_max = defaults.demand_min, defaults.demand_max
                 elif p_demand_dist == "Uniform":
-                    p_demand_min = st.number_input("Minimum daily demand", 0, 10000, int(defaults.demand_min), key=f"{prefix}_demand_min")
-                    p_demand_max = st.number_input("Maximum daily demand", int(p_demand_min), 10000, max(int(p_demand_min), int(defaults.demand_max)), key=f"{prefix}_demand_max")
+                    p_demand_min = st.number_input("Minimum daily demand", 0, None, int(defaults.demand_min), key=f"{prefix}_demand_min")
+                    p_demand_max = st.number_input("Maximum daily demand", int(p_demand_min), None, max(int(p_demand_min), int(defaults.demand_max)), key=f"{prefix}_demand_max")
                     p_demand_mean, p_demand_std = defaults.demand_mean, defaults.demand_std
                 else:
                     p_demand_min, p_demand_max = defaults.demand_min, defaults.demand_max
@@ -292,16 +291,16 @@ with tab3:
                 p_lead_dist = st.selectbox("Lead-time distribution", lead_options, index=lead_options.index(defaults.lead_time_distribution), key=f"{prefix}_lead_dist")
                 p_lead_values, p_lead_probs = defaults.lead_time_custom_values, defaults.lead_time_custom_probabilities
                 if p_lead_dist == "Fixed":
-                    p_lead_mean = st.number_input("Fixed lead time", 0, 365, int(round(defaults.lead_time_mean)), 1, key=f"{prefix}_lead_fixed")
+                    p_lead_mean = st.number_input("Fixed lead time", 0, None, int(round(defaults.lead_time_mean)), 1, key=f"{prefix}_lead_fixed")
                     p_lead_std = defaults.lead_time_std
                     p_lead_min, p_lead_max = defaults.lead_time_min, defaults.lead_time_max
                 elif p_lead_dist == "Normal":
-                    p_lead_mean = st.number_input("Lead-time mean", 0.0, 365.0, float(defaults.lead_time_mean), 0.5, key=f"{prefix}_lead_mean")
-                    p_lead_std = st.number_input("Lead-time standard deviation", 0.0, 100.0, float(defaults.lead_time_std), 0.5, key=f"{prefix}_lead_std")
+                    p_lead_mean = st.number_input("Lead-time mean", 0.0, None, float(defaults.lead_time_mean), 0.5, key=f"{prefix}_lead_mean")
+                    p_lead_std = st.number_input("Lead-time standard deviation", 0.0, None, float(defaults.lead_time_std), 0.5, key=f"{prefix}_lead_std")
                     p_lead_min, p_lead_max = defaults.lead_time_min, defaults.lead_time_max
                 elif p_lead_dist == "Uniform":
-                    p_lead_min = st.number_input("Minimum lead time", 0, 365, int(defaults.lead_time_min), key=f"{prefix}_lead_min")
-                    p_lead_max = st.number_input("Maximum lead time", int(p_lead_min), 365, max(int(p_lead_min), int(defaults.lead_time_max)), key=f"{prefix}_lead_max")
+                    p_lead_min = st.number_input("Minimum lead time", 0, None, int(defaults.lead_time_min), key=f"{prefix}_lead_min")
+                    p_lead_max = st.number_input("Maximum lead time", int(p_lead_min), None, max(int(p_lead_min), int(defaults.lead_time_max)), key=f"{prefix}_lead_max")
                     p_lead_mean, p_lead_std = defaults.lead_time_mean, defaults.lead_time_std
                 else:
                     p_lead_min, p_lead_max = defaults.lead_time_min, defaults.lead_time_max
@@ -311,12 +310,12 @@ with tab3:
                     p_lead_values = tuple(int(x.strip()) for x in lv.split(",") if x.strip())
                     p_lead_probs = tuple(float(x.strip()) for x in lp.split(",") if x.strip())
             with right:
-                p_order = st.number_input("Ordering cost per order", 0.0, 100000.0, float(defaults.ordering_cost), 1.0, key=f"{prefix}_order")
-                p_delivery = st.number_input("Delivery cost per order", 0.0, 100000.0, float(defaults.delivery_cost), 1.0, key=f"{prefix}_delivery")
-                p_holding = st.number_input("Holding cost per unit per day", 0.0, 1000.0, float(defaults.holding_cost_per_unit_day), 0.05, key=f"{prefix}_holding")
-                p_shortage = st.number_input("Shortage cost per unit", 0.0, 10000.0, float(defaults.shortage_cost_per_unit), 0.5, key=f"{prefix}_shortage")
-                p_expiry = st.number_input("Expiry cost per unit", 0.0, 10000.0, float(defaults.expiry_cost_per_unit), 0.5, key=f"{prefix}_expiry")
-                p_shelf = st.number_input("Shelf life (0 disables expiry)", 0, 365, int(defaults.shelf_life_days), key=f"{prefix}_shelf")
+                p_order = st.number_input("Ordering cost per order", 0.0, None, float(defaults.ordering_cost), 1.0, key=f"{prefix}_order")
+                p_delivery = st.number_input("Delivery cost per order", 0.0, None, float(defaults.delivery_cost), 1.0, key=f"{prefix}_delivery")
+                p_holding = st.number_input("Holding cost per unit per day", 0.0, None, float(defaults.holding_cost_per_unit_day), 0.05, key=f"{prefix}_holding")
+                p_shortage = st.number_input("Shortage cost per unit", 0.0, None, float(defaults.shortage_cost_per_unit), 0.5, key=f"{prefix}_shortage")
+                p_expiry = st.number_input("Expiry cost per unit", 0.0, None, float(defaults.expiry_cost_per_unit), 0.5, key=f"{prefix}_expiry")
+                p_shelf = st.number_input("Shelf life (0 disables expiry)", 0, None, int(defaults.shelf_life_days), key=f"{prefix}_shelf")
             return Config(
                 days=int(days), initial_stock=int(p_initial), target_level=int(p_m), review_interval=int(p_n),
                 demand_distribution=p_demand_dist, demand_mean=float(p_demand_mean), demand_std=float(p_demand_std),
