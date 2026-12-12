@@ -50,6 +50,9 @@ with st.sidebar:
     large_tables = st.number_input("6-seat tables", 0, None, 2)
     waiters = st.number_input("Number of waiters", 1, None, 3)
     chefs = st.number_input("Number of chefs", 1, None, 3)
+    st.header("Staffing costs")
+    waiter_cost = st.number_input("Cost per waiter / shift", 0.0, None, 100.0, 5.0, key="restaurant_waiter_cost")
+    chef_cost = st.number_input("Cost per chef / shift", 0.0, None, 120.0, 5.0, key="restaurant_chef_cost")
     st.header("Customer arrivals")
     arrivals = distribution_controls("Time between group arrivals", "restaurant_arrival", ("Normal",5.0,1.5,2.0,8.0,(2,4,6,8),(0.1,0.4,0.4,0.1)))
     party_values_text = st.text_input("Possible group sizes", "1, 2, 3, 4, 5, 6")
@@ -297,15 +300,11 @@ with tab4:
         chef_step = st.number_input("Chef step", 1, None, 1, key="opt_chef_step")
 
     st.markdown("**Service requirements and operating costs**")
-    target1, target2, target3 = st.columns(3)
+    target1, target2 = st.columns(2)
     with target1:
         max_wait_target = st.number_input("Maximum average table wait (min)", 0.0, None, 10.0, 0.5, key="opt_max_wait")
         min_throughput_target = st.number_input("Minimum throughput (groups/hour)", 0.0, None, 5.0, 0.5, key="opt_min_throughput")
     with target2:
-        cost_table = st.number_input("Cost per table / shift", 0.0, None, 10.0, 1.0, key="opt_cost_table")
-        cost_waiter = st.number_input("Cost per waiter / shift", 0.0, None, 100.0, 5.0, key="opt_cost_waiter")
-    with target3:
-        cost_chef = st.number_input("Cost per chef / shift", 0.0, None, 120.0, 5.0, key="opt_cost_chef")
         opt_reps = st.number_input("Replications per candidate", 5, None, 20, 5, key="opt_reps")
 
     table_candidates = list(range(int(table_min), int(table_max) + 1, int(table_step)))
@@ -319,8 +318,8 @@ with tab4:
             try:
                 optimal_result = find_optimal_restaurant_configuration(
                     cfg, table_candidates, waiter_candidates, chef_candidates,
-                    replications=int(opt_reps), table_cost=float(cost_table),
-                    waiter_cost=float(cost_waiter), chef_cost=float(cost_chef),
+                    replications=int(opt_reps),
+                    waiter_cost=float(waiter_cost), chef_cost=float(chef_cost),
                     max_table_wait=float(max_wait_target),
                     min_throughput=float(min_throughput_target))
                 st.session_state["restaurant_optimal_result"] = optimal_result
